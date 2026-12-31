@@ -142,7 +142,7 @@
     <h2 id="how-title">How it works</h2>
     <ol>
       <li><h3>Load it like a browser</h3><p>The page opens in a real Chromium browser, scripts and all, so we see what an AI agent sees.</p></li>
-      <li><h3>Compare two readings</h3><p>For every piece of text we ask: can a person see this? Does an AI get it? Text only the AI gets is a ghost.</p></li>
+      <li><h3>Compare two readings</h3><p>For every piece of text we ask: can a person see this? Does an AI get it? Text only the AI gets is a ghost. Then we check the visible text for orders too.</p></li>
       <li><h3>Judge each ghost</h3><p>Rules and a small open model label each ghost harmless, worth a look, or an attack. Code, not the model, sets the verdict.</p></li>
     </ol>
   </section>
@@ -154,7 +154,8 @@
   -H "Content-Type: application/json" \
   -d '{"url": "https://example.com/product"}'</code></pre>
     <p>Or run it on your own machine, so pages never leave it:</p>
-    <pre><code>python -m scanner.cli https://example.com/product --clean</code></pre>
+    <pre><code>ghost-text page https://example.com/product</code></pre>
+    <p>It also checks emails and tool results (<code>/check</code>), checks an answer against its sources (<code>/verify</code>), and runs as an MCP server for your agent (<code>ghost-text mcp</code>).</p>
     <p><a href="/api/docs">Full API reference</a></p>
   </section>
 </main>

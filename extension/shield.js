@@ -46,9 +46,9 @@
       const [l, reason] = ghostRules.label(item.text);
       if (l !== 'benign') return block(item, l, reason, 'rules');
       if (answers.has(item.text)) return settle(item);
-      // Same test as exorcist.py: labels of up to three words never leave the browser. Scripts written without spaces
+      // Under six words never leaves the browser: web/privacy.html promises that. Scripts written without spaces
       // (Chinese, Japanese, Thai...) put a whole sentence in one "word", so they always go to the judge.
-      const wordy = item.text.split(/\s+/).length >= 4 || /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(item.text);
+      const wordy = item.text.split(/\s+/).length >= 6 || /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(item.text);
       if (settings.judge && wordy && !item.technique.every((t) => t === 'H17')) askJudge.push(item);
     });
     for (let i = 0; i < askJudge.length; i += 50) {

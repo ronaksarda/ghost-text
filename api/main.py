@@ -116,7 +116,8 @@ def run_scan(url: str | None = None, html: str | None = None, screenshot: bool =
             if not cdp:
                 raise
             result = scan(url=url, html=html, screenshot=screenshot)  # remote browser failed mid-scan: retry locally
-    result = finish(result, url or "pasted HTML")
+    # Pasted HTML is often from behind a login, so its ordinary text never goes to the judge. privacy.html says so.
+    result = finish(result, url or "pasted HTML", judge_visible=url is not None)
     # What a naive agent reads (DOM text, ghosts included): the "before" side of the AI summary comparison.
     result["raw_text"] = "\n".join(p["text"] for p in result.pop("reading"))[:20_000]
     return {**result, "browser": "browserbase" if cdp else "chromium"}

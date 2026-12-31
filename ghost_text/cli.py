@@ -99,7 +99,8 @@ def main(argv: list[str] | None = None) -> int:
             return _repo(a)
         out = a.run(a)
     except Exception as e:  # ScanError, a missing file, no browser installed: one clear line, not a traceback
-        print(f"error: {e}", file=sys.stderr)
+        missing = "Executable doesn't exist" in str(e)
+        print("error: " + ("no browser yet. Run: playwright install chromium" if missing else str(e)), file=sys.stderr)
         return 2
     print(json.dumps(out, indent=2, ensure_ascii=False)) if a.json else show(out)
     return 1 if out["verdict"] in HOSTILE else 0

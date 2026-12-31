@@ -22,7 +22,7 @@
 
   <section class="install">
     <h2>Scanning a page on this site</h2>
-    <p>You send a URL or pasted HTML. A browser opens the page, either on this server or in a Browserbase cloud browser if this instance uses one. The hidden text found on the page goes to the AI judge, an open-weight model. It runs on this server or at a hosted model provider such as Groq, depending on how this instance is set up. You get the result back, and the server then forgets the page, the screenshot and the text.</p>
+    <p>You send a URL or pasted HTML. A browser opens the page, either on this server or in a Browserbase cloud browser if this instance uses one. The hidden text found on the page, and for a URL its visible text too, goes to the AI judge, an open-weight model. It runs on this server or at a hosted model provider such as Groq, depending on how this instance is set up. If you paste HTML, its visible text is checked by rules on this server and never sent to the judge. You get the result back, and the server then forgets the page, the screenshot and the text.</p>
   </section>
 
   <section class="install">
@@ -36,6 +36,8 @@
   </section>
 
   <section class="install">
+    <h2>Checking text and answers</h2>
+    <p>Text you send to <code>/check</code>, and answers and sources you send to <code>/verify</code>, go to the same judge. To avoid asking twice, the server remembers the judge's label and one-sentence reason in memory under a scrambled key (a hash). It is never written to disk and is gone when the server restarts.</p>
     <h2>What we keep</h2>
     <p>For each request we write one line: the day, which feature was used, the verdict, how long it took, and how many judge calls failed. We never write the URL, the page, the hidden text, your IP address or your account. You can see the totals at <a href="/stats">/stats</a>.</p>
     <p>To enforce rate limits, the server holds your IP address in memory. It is never written to disk and is gone when the server restarts.</p>
@@ -48,7 +50,7 @@
 
   <section class="install">
     <h2>Run it yourself</h2>
-    <p>Ghost Text is open source. If a page must never leave your machine, run the scanner locally: <code>python -m scanner.cli &lt;url&gt; --clean</code>.</p>
+    <p>Ghost Text is open source. If a page must never leave your machine, run the scanner locally: <code>ghost-text page &lt;url&gt;</code>.</p>
   </section>
 </main>
 <footer class="foot">
