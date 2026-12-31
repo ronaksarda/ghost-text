@@ -190,7 +190,10 @@ def scan(url: str | None = None, html: str | None = None, *, screenshot: bool = 
         raise ScanError("Pasted HTML is larger than 2 MB.")
 
     started = time.monotonic()
-    raw = asyncio.run(_browse(url, html, screenshot, timeout_ms, cdp_url))
+    return _result(asyncio.run(_browse(url, html, screenshot, timeout_ms, cdp_url)), url, started)
+
+
+def _result(raw: dict, url: str | None, started: float) -> dict:
     ghosts, reading, stats = raw["found"], raw["reading"], raw["stats"]
     for i, g in enumerate(raw["ghosts"]):
         g["id"] = f"h{i + 1}"

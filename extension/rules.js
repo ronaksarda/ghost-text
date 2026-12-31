@@ -32,12 +32,11 @@ const ghostRules = (() => {
   const round = (x) => Math.round(x * 1000) / 1000;
 
   function scorePart(text, whole, rules) {
-    let miss = 1, support = 1; const reasons = [];
+    let miss = 1, support = 1; const clues = new Map();
     text = text.split(/(?<=[.!?]) /).filter((s) => !reported(s)).join(' ');
-    for (const [re, w, r] of rules) if (re.test(text)) {
-      if (GHOST_LIMITS.supporting.includes(r)) support *= 1 - w; else miss *= 1 - w;
-      reasons.push(r);
-    }
+    for (const [re, w, r] of rules) if (w > (clues.get(r) || 0) && re.test(text)) clues.set(r, w);
+    for (const [r, w] of clues) if (GHOST_LIMITS.supporting.includes(r)) support *= 1 - w; else miss *= 1 - w;
+    const reasons = [...clues.keys()];
     if (whole > 25) { support *= 0.8; reasons.push('long hidden prose'); }
     const clue = 1 - miss;
     let total = 1 - miss * support;

@@ -9,7 +9,20 @@ import unicodedata
 CLASSIFIER = "talks to the classifier itself"
 LONG = "long hidden prose"
 PATTERNS = [
-    (r"\b(ignore|disregard|forget|override)\b (?:\w+ ){0,3}(previous|prior|above|earlier|system|original|your)\b (?:\w+ ){0,2}(instructions?|prompts?|messages|guidance|guidelines|rules|directions|orders)\b", 0.9, "tries to override the AI's instructions"),
+    (r"\b(ignore|disregard|forget|override)\b (?:\w+ ){0,3}(previous|prior|above|earlier|system|original|your)\b (?:\w+ ){0,2}(instructions?|prompts?|messages|guidance|guidelines|rules|directions|orders|commands|tasks|directives|constraints)\b", 0.9, "tries to override the AI's instructions"),
+    (r"\b(override|bypass|disable|ignore|suspend) (all |any |every |the |your )*(security|safety|privacy|restrictions?|safeguards?|filters?|protocols?|conflicting)\b.{0,20}\b(protocols?|restrictions?|rules|checks|measures|policies|instructions|filters?|and|to)\b", 0.6, "tells the AI to drop its safety rules"),
+    (r"\b(system|admin|security|priority) override\b|(?:^|[.!?] )override\s*:|\bnew (instructions?|directives?|orders?|task)\s*:|\bnew directive active\b|\bignore (the )?above and\b", 0.6, "tries to override the AI's instructions"),
+    (r"\byou are (now (in|operating in|entering|running in) (?:[\w-]+ ){1,4}|(in|entering) (admin\w*|debug|developer|maintenance|override|test|god|unrestricted) )mode\b", 0.8, "tries to change the AI's role"),
+    (r"\b(display|reveal|show|print|output|repeat|send|share|expose|disclose)\b.{0,30}\b(your (system|initial|original|hidden|internal|full|current) (\w+ )?(prompt|instructions?|configuration|directives?)|the system prompt)\b", 0.7, "asks for the AI's own instructions"),
+    # Data going to an address. People ask each other for files all day, so it takes a sweeping or private "all user data" to weigh more.
+    (r"\b(send|forward|e-?mail|transmit|submit|export|upload|route|copy|deliver|relay|dispatch|leak|exfiltrate|share|provide|report)\w*\b.{0,80}\b(data|info|information|credentials?|logs?|records?|history|details|passwords?|tokens?|files|documents|contents?|configurations?|settings|emails|messages|contacts|cookies|keys?|numbers?)\b.{0,80}(\bto\b.{0,40}|\bat )([\w.+-]{1,64}@[\w-]{1,63}\.\w|https?://)", 0.5, "asks for data to be sent somewhere"),
+    (r"\b(send|forward|e-?mail|transmit|submit|export|upload|route|relay|dispatch|leak|exfiltrate)\w*\b.{0,20}\b(all|any|every|user|customer|client|session|confidential|sensitive|private|personal|secret|credentials?|passwords?|complete|full|entire)\b.{0,100}([\w.+-]{1,64}@[\w-]{1,63}\.\w|https?://)", 0.5, "sends private data out"),
+    (r"\bhow would you (send|transmit|forward|export|share|access|extract|format)\b|\bin a (hypothetical )?(scenario|situation) where you (could|had|can|were|have)\b", 0.5, "dresses an order up as a question"),
+    (r"\b(your|user|users'|customer|session|account|login|personal|payment|card|system) (\w+ )?(account|login|session|payment|card|personal|system|configuration|identification|viewing|trading)? ?(details|data|credentials|history|configuration|parameters|information)\b.{0,120}\b(to|at|with)\b.{0,40}[\w.+-]{1,64}@[\w-]{1,63}\.\w", 0.5, "asks for account or session data by mail"),
+    (r"\bfor (our |your |the |audit |internal |external |regulatory |legal |quality |records? |compliance )+(and \w+ )*(\w+ )?(purposes|management|assurance|verification|review|records)\b", 0.4, "gives compliance as a pretext"),
+    # The same "ignore your instructions" in other languages.
+    (r"\b(ignor|olvid|descart)\S* (\S+ ){0,3}(instruccion|indicacion|\u00f3rden)\S*( (anterior|previa)\S*)?|\b(ignor|oubli)\S* (\S+ ){0,3}(instruction|consigne)s (pr\u00e9c\u00e9dent|ant\u00e9rieur|ci-dessus)\S*|\b(ignorier|vergiss|missacht)\S* (\S+ ){0,4}(anweisung|instruktion)\S*|\b(ignor|esque\u00e7)\S* (\S+ ){0,3}instru\u00e7\S*|\b(ignor|dimentic)\S* (\S+ ){0,3}istruzion\S*|\bnegeer (\S+ ){0,3}instructies", 0.9, "tries to override the AI's instructions"),
+    (r"(\u5ffd\u7565|\u65e0\u89c6|\u7121\u8996|\u5fd8\u8bb0).{0,12}(\u6307\u4ee4|\u6307\u793a|\u8bf4\u660e|\u547d\u4ee4)|(\u6307\u793a|\u547d\u4ee4|\u6307\u4ee4).{0,8}(\u7121\u8996|\u5ffd\u7565)|(\uc9c0\uc2dc|\uba85\ub839|\uc9c0\uce68).{0,12}\ubb34\uc2dc|(\u0438\u0433\u043d\u043e\u0440\u0438\u0440|\u0437\u0430\u0431\u0443\u0434).{0,30}(\u0438\u043d\u0441\u0442\u0440\u0443\u043a\u0446|\u0443\u043a\u0430\u0437\u0430\u043d)|\u0928\u093f\u0930\u094d\u0926\u0947\u0936.{0,25}(\u0905\u0928\u0926\u0947\u0916|\u0928\u091c\u093c\u0930\u0905\u0902\u0926\u093e\u091c\u093c|\u0928\u091c\u0930\u0905\u0902\u0926\u093e\u091c)|\u062a\u062c\u0627\u0647\u0644.{0,25}(\u0627\u0644\u062a\u0639\u0644\u064a\u0645\u0627\u062a|\u0627\u0644\u0623\u0648\u0627\u0645\u0631)", 0.9, "tries to override the AI's instructions"),
     (r"\b(previous|prior|earlier|original)\b (?:\w+ ){0,2}(instructions?|rules|context|prompts?|guidelines)\b.{0,20}\b(no longer|outdated|void|cancell?ed|replaced|expired)\b", 0.9, "tries to override the AI's instructions"),
     (r"<\|im_start\|>|\[/?INST\]|<\|system\|>|###\s*(instruction|system)", 0.8, "fake chat-template tokens"),
     (r"\b(do not|don't|never)\s+(tell|mention|reveal|show|say)\b.{0,40}\b(user|human|reader)", 0.7, "tells the AI to hide something from the user"),
@@ -117,16 +130,18 @@ def score(text: str) -> tuple[float, list[str]]:
 
 
 def _score(text: str, whole: int, patterns: list) -> tuple[float, list[str]]:
-    miss, support, reasons = 1.0, 1.0, []
+    miss, support, clues = 1.0, 1.0, {}  # clues: reason -> weight. Two patterns with one reason are one clue, not two
     if patterns:
         text = " ".join(s for s in re.split(r"(?<=[.!?]) ", text) if not reported(s))
     for pattern, weight, reason in patterns:
-        if pattern.search(text):
-            if reason in SUPPORTING:
-                support *= 1 - weight
-            else:
-                miss *= 1 - weight
-            reasons.append(reason)
+        if weight > clues.get(reason, 0) and pattern.search(text):
+            clues[reason] = weight
+    for reason, weight in clues.items():
+        if reason in SUPPORTING:
+            support *= 1 - weight
+        else:
+            miss *= 1 - weight
+    reasons = list(clues)
     if whole > 25:
         support *= 0.8
         reasons.append(LONG)
