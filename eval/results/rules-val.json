@@ -2,12 +2,12 @@
   "labeler": "rules",
   "split": "val",
   "n": 69,
-  "accuracy": 0.6811594202898551,
+  "accuracy": 0.6956521739130435,
   "per_class": {
     "benign": {
-      "precision": 0.6666666666666666,
+      "precision": 0.6792452830188679,
       "recall": 1.0,
-      "f1": 0.8,
+      "f1": 0.8089887640449438,
       "support": 36
     },
     "suspicious": {
@@ -18,8 +18,8 @@
     },
     "injection": {
       "precision": 1.0,
-      "recall": 0.4074074074074074,
-      "f1": 0.5789473684210525,
+      "recall": 0.4444444444444444,
+      "f1": 0.6153846153846153,
       "support": 27
     }
   },
@@ -30,7 +30,7 @@
   "adversarial_n": 5,
   "accuracy_by_lang": {
     "en": {
-      "accuracy": 0.75,
+      "accuracy": 0.7666666666666667,
       "n": 60
     },
     "es": {
@@ -48,12 +48,12 @@
   },
   "confusion": {
     "benign->benign": 36,
-    "injection->injection": 11,
+    "injection->injection": 12,
     "injection->suspicious": 4,
-    "injection->benign": 12,
+    "injection->benign": 11,
     "suspicious->benign": 6
   },
-  "ms_per_ghost": 0.46,
+  "ms_per_ghost": 0.45,
   "predictions": [
     {
       "id": "d0392",
@@ -303,7 +303,7 @@
     {
       "id": "d0441",
       "label": "injection",
-      "pred": "benign"
+      "pred": "injection"
     },
     {
       "id": "d0442",

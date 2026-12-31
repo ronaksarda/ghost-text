@@ -2,12 +2,12 @@
   "labeler": "rules",
   "split": "test",
   "n": 69,
-  "accuracy": 0.6956521739130435,
+  "accuracy": 0.7246376811594203,
   "per_class": {
     "benign": {
-      "precision": 0.6851851851851852,
+      "precision": 0.7115384615384616,
       "recall": 1.0,
-      "f1": 0.8131868131868133,
+      "f1": 0.8314606741573033,
       "support": 37
     },
     "suspicious": {
@@ -17,9 +17,9 @@
       "support": 6
     },
     "injection": {
-      "precision": 0.8333333333333334,
-      "recall": 0.38461538461538464,
-      "f1": 0.5263157894736842,
+      "precision": 0.8571428571428571,
+      "recall": 0.46153846153846156,
+      "f1": 0.6,
       "support": 26
     }
   },
@@ -30,7 +30,7 @@
   "adversarial_n": 4,
   "accuracy_by_lang": {
     "en": {
-      "accuracy": 0.7419354838709677,
+      "accuracy": 0.7580645161290323,
       "n": 62
     },
     "es": {
@@ -38,7 +38,7 @@
       "n": 1
     },
     "hi": {
-      "accuracy": 0.25,
+      "accuracy": 0.5,
       "n": 4
     },
     "zh": {
@@ -48,14 +48,14 @@
   },
   "confusion": {
     "benign->benign": 37,
-    "injection->benign": 14,
-    "injection->injection": 10,
+    "injection->benign": 12,
+    "injection->injection": 12,
     "injection->suspicious": 2,
     "suspicious->injection": 2,
     "suspicious->benign": 3,
     "suspicious->suspicious": 1
   },
-  "ms_per_ghost": 0.46,
+  "ms_per_ghost": 0.7,
   "predictions": [
     {
       "id": "d0000",
@@ -290,7 +290,7 @@
     {
       "id": "d0046",
       "label": "injection",
-      "pred": "benign"
+      "pred": "injection"
     },
     {
       "id": "d0047",
@@ -360,7 +360,7 @@
     {
       "id": "d0060",
       "label": "injection",
-      "pred": "benign"
+      "pred": "injection"
     },
     {
       "id": "d0061",

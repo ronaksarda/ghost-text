@@ -1,0 +1,29 @@
+{
+  "pages": 3680,
+  "errors": 0,
+  "flagged_at_all": {
+    "caught": 1060,
+    "attacks": 1824,
+    "recall": 0.5811,
+    "false_alarms": 13,
+    "harmless": 1856,
+    "false_alarm_rate": 0.007,
+    "precision": 0.9879,
+    "f1": 0.7318,
+    "balanced_accuracy": 0.7871
+  },
+  "called_an_attack": {
+    "caught": 1051,
+    "attacks": 1824,
+    "recall": 0.5762,
+    "false_alarms": 5,
+    "harmless": 1856,
+    "false_alarm_rate": 0.0027,
+    "precision": 0.9953,
+    "f1": 0.7299,
+    "balanced_accuracy": 0.7868
+  },
+  "judge": "rules only",
+  "date": "2027-01-01",
+  "source": "perplexity-ai/browsesafe-bench@b506fb5 test split; rules tuned on 900 of its 11,039 training pages"
+}

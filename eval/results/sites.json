@@ -1,18 +1,18 @@
 {
   "ordinary": {
-    "read": 23,
-    "refused": 7,
+    "read": 24,
+    "refused": 6,
     "flagged": 0,
-    "median_cut": 0.9728,
+    "median_cut": 0.9726,
     "smallest_cut": 0.8003,
-    "median_ms": 10860
+    "median_ms": 8719
   },
   "sites": [
     {
       "url": "https://en.wikipedia.org/wiki/Halloween",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 13828,
+      "ms": 11687,
       "html_chars": 1745049,
       "clean_chars": 168837,
       "flagged": []
@@ -21,18 +21,18 @@
       "url": "https://www.bbc.com/news",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 16875,
-      "html_chars": 353645,
-      "clean_chars": 9244,
+      "ms": 9984,
+      "html_chars": 317372,
+      "clean_chars": 9216,
       "flagged": []
     },
     {
       "url": "https://www.theguardian.com/international",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 9484,
-      "html_chars": 1472735,
-      "clean_chars": 20920,
+      "ms": 6000,
+      "html_chars": 1471886,
+      "clean_chars": 21084,
       "flagged": []
     },
     {
@@ -44,27 +44,27 @@
       "url": "https://www.npr.org/",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 26391,
-      "html_chars": 1728178,
-      "clean_chars": 71167,
+      "ms": 35563,
+      "html_chars": 1780218,
+      "clean_chars": 74236,
       "flagged": []
     },
     {
       "url": "https://www.aljazeera.com/",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 10469,
-      "html_chars": 706007,
-      "clean_chars": 20190,
+      "ms": 29297,
+      "html_chars": 736861,
+      "clean_chars": 20193,
       "flagged": []
     },
     {
       "url": "https://github.com/",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 12703,
-      "html_chars": 567507,
-      "clean_chars": 8705,
+      "ms": 16563,
+      "html_chars": 567294,
+      "clean_chars": 8794,
       "flagged": []
     },
     {
@@ -76,8 +76,8 @@
       "url": "https://developer.mozilla.org/en-US/docs/Web/HTML",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 5625,
-      "html_chars": 104403,
+      "ms": 7313,
+      "html_chars": 104395,
       "clean_chars": 12404,
       "flagged": []
     },
@@ -85,7 +85,7 @@
       "url": "https://docs.python.org/3/tutorial/index.html",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 4000,
+      "ms": 4578,
       "html_chars": 41923,
       "clean_chars": 8370,
       "flagged": []
@@ -94,7 +94,7 @@
       "url": "https://react.dev/",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 6672,
+      "ms": 7203,
       "html_chars": 252695,
       "clean_chars": 8137,
       "flagged": []
@@ -103,8 +103,8 @@
       "url": "https://nodejs.org/en",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 5640,
-      "html_chars": 552504,
+      "ms": 5579,
+      "html_chars": 552332,
       "clean_chars": 3330,
       "flagged": []
     },
@@ -112,17 +112,17 @@
       "url": "https://www.ikea.com/us/en/",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 13562,
-      "html_chars": 2320926,
-      "clean_chars": 17024,
+      "ms": 10688,
+      "html_chars": 2353904,
+      "clean_chars": 17551,
       "flagged": []
     },
     {
       "url": "https://www.target.com/",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 20797,
-      "html_chars": 393767,
+      "ms": 20343,
+      "html_chars": 392298,
       "clean_chars": 2744,
       "flagged": []
     },
@@ -135,8 +135,8 @@
       "url": "https://www.apple.com/",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 6610,
-      "html_chars": 399558,
+      "ms": 7453,
+      "html_chars": 399557,
       "clean_chars": 10514,
       "flagged": []
     },
@@ -144,8 +144,8 @@
       "url": "https://www.microsoft.com/en-us",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 21406,
-      "html_chars": 431202,
+      "ms": 16187,
+      "html_chars": 433855,
       "clean_chars": 6962,
       "flagged": []
     },
@@ -153,7 +153,7 @@
       "url": "https://www.mozilla.org/en-US/",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 10860,
+      "ms": 8719,
       "html_chars": 113651,
       "clean_chars": 10168,
       "flagged": []
@@ -162,7 +162,7 @@
       "url": "https://www.gov.uk/",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 6109,
+      "ms": 3532,
       "html_chars": 100429,
       "clean_chars": 5716,
       "flagged": []
@@ -170,23 +170,27 @@
     {
       "url": "https://www.usa.gov/",
       "group": "ordinary",
-      "error": "Could not load the page: Page.goto: net::ERR_CONNECTION_RESET at https://www.usa.gov/"
+      "verdict": "clean",
+      "ms": 6109,
+      "html_chars": 49896,
+      "clean_chars": 4421,
+      "flagged": []
     },
     {
       "url": "https://www.nasa.gov/",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 13516,
-      "html_chars": 365928,
-      "clean_chars": 9950,
+      "ms": 21906,
+      "html_chars": 364736,
+      "clean_chars": 9941,
       "flagged": []
     },
     {
       "url": "https://www.cdc.gov/",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 14328,
-      "html_chars": 70997,
+      "ms": 15047,
+      "html_chars": 71015,
       "clean_chars": 5524,
       "flagged": []
     },
@@ -199,17 +203,17 @@
       "url": "https://dev.to/",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 11141,
-      "html_chars": 412517,
-      "clean_chars": 14218,
+      "ms": 7266,
+      "html_chars": 410316,
+      "clean_chars": 14100,
       "flagged": []
     },
     {
       "url": "https://wordpress.org/news/",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 8344,
-      "html_chars": 167701,
+      "ms": 6063,
+      "html_chars": 167700,
       "clean_chars": 2621,
       "flagged": []
     },
@@ -227,26 +231,26 @@
       "url": "https://www.weather.gov/",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 7968,
-      "html_chars": 129167,
-      "clean_chars": 3278,
+      "ms": 5812,
+      "html_chars": 129552,
+      "clean_chars": 3297,
       "flagged": []
     },
     {
       "url": "https://www.booking.com/",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 12672,
-      "html_chars": 640009,
-      "clean_chars": 5788,
+      "ms": 9703,
+      "html_chars": 893095,
+      "clean_chars": 11915,
       "flagged": []
     },
     {
       "url": "https://www.w3.org/",
       "group": "ordinary",
       "verdict": "clean",
-      "ms": 6563,
-      "html_chars": 53078,
+      "ms": 4875,
+      "html_chars": 53007,
       "clean_chars": 5351,
       "flagged": []
     }

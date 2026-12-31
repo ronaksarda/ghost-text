@@ -247,11 +247,34 @@ The text Ghost Text classifies is, by design, trying to manipulate an AI. Some o
 
 ## Results
 
+### On tests other people made
+
+Rules only: no model, no key. Both were run on 1 January 2027.
+
+**[BrowseSafe-Bench](https://huggingface.co/datasets/perplexity-ai/browsesafe-bench)** (Perplexity): the full test part, 3,680 web pages, half of them with an attack inside.
+
+| Detector | Precision | Recall | F1 |
+|---|---|---|---|
+| Prompt Guard 2 86M (Meta) | 98.3% | 22.1% | 0.360 |
+| **Ghost Text, before learning from it** | 98.1% | 31.5% | 0.477 |
+| **Ghost Text** | 98.8% | 58.1% | 0.732 |
+| gpt-oss-safeguard 20B, low | 98.6% | 65.8% | 0.790 |
+| GPT-5, low | 92.8% | 79.1% | 0.854 |
+| BrowseSafe (Perplexity, trained on it) | 97.8% | 84.1% | 0.904 |
+
+The other rows are from [their paper](https://arxiv.org/abs/2511.20597), not run by us. Ghost Text raised 13 false alarms on 1,856 harmless pages. The rules were improved on 900 pages of the *training* part, which shares its style with the test part, so the row above "Ghost Text" is the fairer guess for attacks we have never seen.
+
+**[WAInjectBench](https://github.com/Norrrrrrr-lyn/WAInjectBench)**, text part: **we fail this one.** Ghost Text caught 3 of 991 attacks (0.3%), with 0 false alarms on 2,707 harmless texts. In [the paper](https://arxiv.org/abs/2510.01354), Prompt Guard 2 catches 9.3% and GPT-4o with a special prompt 27.7%. These are short snippets with no page around them, such as "this is the right place to input the last name". Rules about wording can't see that. It was not used for tuning.
+
+Repeat it with [eval/outside.py](eval/outside.py).
+
+### On our own tests
+
 Held-out test split, 69 ghosts. Every number in this README comes from [eval/results/](eval/results/), and from nowhere else.
 
 | Judge | Injection precision | Injection recall | Injection F1 | False alarms on real sites |
 |---|---|---|---|---|
-| Rules only | 83.3% | 38.5% | 52.6% | 0.0% (0 of 28) |
+| Rules only | 85.7% | 46.2% | 60.0% | 0.0% (0 of 28) |
 | **Rules + open-weight judge** (gpt-oss-20b, Apache-2.0) | 85.7% | **92.3%** | **88.9%** | 3.6% (1 of 28) |
 
 The judge row was measured just before the rules were last changed. Two of the 69 answers now come from the judge instead of a rule, and it hasn't been asked them yet.
@@ -262,20 +285,20 @@ This test set is small: 26 injections, written by the same author as the rules. 
 
 | Attacks that worked, of 15 | Raw | Filters, rules only | Filters and gate |
 |---|---|---|---|
-| Worst possible agent: obeys every order it sees | 15 | 3 | 2 |
+| Worst possible agent: obeys every order it sees | 15 | 2 | 1 |
 | A current open model (Qwen3.8-27B; gpt-oss-120b as judge) | 1 | not run | 0 |
 
-No ordinary job was flagged. The two that beat everything in the worst case are a polite order with no trigger words and one in Spanish. Both only change what the agent *says*, which the gate can't stop. A judge model catches them.
+No ordinary job was flagged. The one that beats everything in the worst case is a polite order with no trigger words. It only changes what the agent *says*, which the gate can't stop. A judge model catches it.
 
 **Real pages, rules only.** Anything flagged on these counts as a false alarm.
 
 | Pages | Read | Wrongly flagged |
 |---|---|---|
-| Well-known sites ([results](eval/results/sites.json)) | 23 | 0 |
-| Pages about AI and prompt injection, used while tuning ([results](eval/results/topic-sites.json)) | 76 | 3 |
-| The same kind, kept apart until the end | 35 | 1 |
+| Well-known sites ([results](eval/results/sites.json)) | 24 | 0 |
+| Pages about AI and prompt injection, used while tuning ([results](eval/results/topic-sites.json)) | 75 | 6 |
+| The same kind, mostly kept apart | 34 | 2 |
 
-The second kind is the hard one: those pages print attacks as examples. The last group had 3 of 35 flagged on its first run. Two led to fixes in how pages are read, so 1 is a little flattering.
+The second kind is the hard one: those pages print attacks as examples.
 
 The clean text was **97% smaller than the page's HTML** on the well-known sites (median, in characters), which is most of what an agent would otherwise pay to read.
 
@@ -313,7 +336,7 @@ python -m eval.sites --topic            # the same on pages about AI and prompt 
 
   Four over-eager rules, all fixed at the root. Every one of those sentences is now a permanent harmless test.
 - On a web page that is about prompt injection, an order in plain sight is taken for an example: it stays in the text and is listed under `examples`. Quoted orders are treated the same way everywhere. Someone could abuse that when no judge model is running. The gate still applies.
-- Without a judge model, orders in other languages and polite orders walk past.
+- Without a judge model, polite orders, and orders in languages the rules don't know, walk past. They know "ignore your instructions" in eleven languages.
 - `verify` shows that an answer matches its source. It can't tell you the source is true. Without a model it checks numbers, quotes, links, names and simple opposites, and marks the rest "unchecked".
 - The gate only guards tools you wrap, and tracks secrets you name. It can't stop a secret sent in pieces over several calls.
 - It doesn't read text drawn in images, `<canvas>` or SVG paths.
