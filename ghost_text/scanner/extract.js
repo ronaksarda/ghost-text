@@ -2,7 +2,7 @@
 // No judgement here: rules/ and judge/ decide what the ghosts mean.
 // keep=true (the browser extension) also returns the page nodes behind each ghost, so they can be removed.
 (keep) => {
-  const INVIS = /[​-‏‪-‮⁠-⁤⁦-⁩﻿]|[\u{E0000}-\u{E007F}]/u;
+  const INVIS = /[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]|[\u{E0000}-\u{E007F}]/u;
   const styles = new Map();
   const cs = (el) => { let s = styles.get(el); if (!s) { s = getComputedStyle(el); styles.set(el, s); } return s; };
   const up = (el) => el.parentElement || (el.getRootNode() instanceof ShadowRoot ? el.getRootNode().host : null);

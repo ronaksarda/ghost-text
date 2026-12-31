@@ -1,0 +1,26 @@
+name: Ghost Text
+description: Fail a pull request that hides instructions for AI coding agents in its files.
+inputs:
+  path:
+    description: Folder to check
+    default: "."
+  exclude:
+    description: Space-separated globs to skip, for example "tests/* docs/examples/*"
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v6
+      with:
+        python-version: "3.12"
+    - shell: bash
+      # Inputs go through the environment, never into the script text, so a value can't run as code.
+      env:
+        SCAN_PATH: ${{ inputs.path }}
+        SCAN_EXCLUDE: ${{ inputs.exclude }}
+        PYTHONPATH: ${{ github.action_path }}
+      run: |
+        set -f
+        args=()
+        for glob in $SCAN_EXCLUDE; do args+=(--exclude "$glob"); done
+        python -P -m ghost_text repo "$SCAN_PATH" "${args[@]}"

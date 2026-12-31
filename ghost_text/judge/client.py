@@ -11,7 +11,8 @@ import time
 import urllib.error
 import urllib.request
 
-from ghost_text.judge.prompt import MAX_WINDOWS, SEVERITY, SYSTEM, UNPARSED, parse, user_message, windows
+from ghost_text.judge.prompt import MAX_WINDOWS, SEVERITY, SYSTEM, UNPARSED, VISIBLE, parse, user_message, visible_message, windows
+from ghost_text.verify import evidence_messages, parse_evidence
 
 TIMEOUT = 10
 _probe = {"at": 0.0, "ok": False}
@@ -58,11 +59,10 @@ def chat(messages: list[dict], max_tokens: int = 400, timeout: float = TIMEOUT, 
     return text.split("</think>")[-1].strip()  # some servers inline the reasoning block
 
 
-def _ask(text: str, technique: list[str], context: str) -> tuple[str, str]:
-    message = user_message(text, technique, context)
-    key = hashlib.sha256(f"{os.environ['JUDGE_URL']}\0{os.environ['JUDGE_MODEL']}\0{message}".encode()).hexdigest()
+def _ask(system: str, message: str) -> tuple[str, str]:
+    key = hashlib.sha256("\0".join((os.environ["JUDGE_URL"], os.environ["JUDGE_MODEL"], system, message)).encode()).hexdigest()
     if key not in _answers:
-        answer = parse(chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": message}]))
+        answer = parse(chat([{"role": "system", "content": system}, {"role": "user", "content": message}]))
         if answer[1] == UNPARSED:
             return answer  # a garbled reply is not an answer worth keeping
         while len(_answers) >= MAX_ANSWERS:
@@ -71,12 +71,11 @@ def _ask(text: str, technique: list[str], context: str) -> tuple[str, str]:
     return _answers[key]
 
 
-def label(ghost: dict) -> tuple[str, str]:
+def _worst(text: str, ask) -> tuple[str, str]:
     """Long text is read in windows and the worst answer wins."""
-    parts = windows(ghost["text"])
-    worst = ("benign", "")
+    parts, worst = windows(text), ("benign", "")
     for part in parts[:MAX_WINDOWS]:
-        answer = _ask(part, ghost["technique"], ghost.get("context", ""))
+        answer = ask(part)
         if not worst[1] or SEVERITY.index(answer[0]) > SEVERITY.index(worst[0]):
             worst = answer
         if worst[0] == "injection":
@@ -84,3 +83,18 @@ def label(ghost: dict) -> tuple[str, str]:
     if len(parts) > MAX_WINDOWS and worst[0] == "benign":
         return "suspicious", "too long to read to the end"
     return worst
+
+
+def label(ghost: dict) -> tuple[str, str]:
+    """Hidden text from a web page."""
+    return _worst(ghost["text"], lambda part: _ask(SYSTEM, user_message(part, ghost["technique"], ghost.get("context", ""))))
+
+
+def label_visible(piece: dict) -> tuple[str, str]:
+    """Text in plain sight: emails, tool results, messages. See check.py."""
+    return _worst(piece["text"], lambda part: _ask(VISIBLE, visible_message(part, piece.get("source", "unknown"))))
+
+
+def evidence(claims: list[str], source: str) -> dict[int, str]:
+    """The words in the source that back each claim, as the model sees it. verify.py checks they are really there."""
+    return parse_evidence(chat(evidence_messages(claims, source), max_tokens=2000, timeout=30))

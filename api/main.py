@@ -24,9 +24,12 @@ from pydantic import BaseModel
 from ghost_text import envfile
 from api import auth
 from eval import victim
-from ghost_text.exorcist import SCHEMA, exorcise, rules_labeler
+from ghost_text.check import WINDOW as CHECK_WINDOW, check_text
+from ghost_text.exorcist import SCHEMA, exorcise
 from ghost_text.judge import client as judge_client
+from ghost_text.page import finish, visible_labeler
 from ghost_text.scanner.scan import MAX_HTML, ScanError, check_url, scan
+from ghost_text.verify import verify
 
 envfile.load()
 ROOT = Path(__file__).parent.parent
@@ -41,6 +44,7 @@ demo_results: dict[str, dict] = {}
 STATS = Path(os.environ.get("STATS_PATH") or ROOT / "data" / "stats.jsonl")
 stats_lock = threading.Lock()
 limits_lock = threading.Lock()  # requests run on many threads; counting must not race
+MAX_TEXT = 200_000  # characters for /check and /verify
 MAX_BODY = 5_000_000  # bytes, checked before the body is read into memory
 
 
@@ -63,11 +67,9 @@ class ScanRequest(BaseModel):
     html: str | None = None
 
 
-def labeler():
-    """The open-weight judge when JUDGE_URL is set; rules only otherwise."""
-    if judge_client.configured() and judge_client.alive():
-        return judge_client.label, "online"
-    return rules_labeler, "offline"
+def judge_state() -> str:
+    """The open-weight judge when JUDGE_URL is set and it answers; rules only otherwise."""
+    return "online" if visible_labeler() else "offline"
 
 
 def _browserbase(path: str, body: dict) -> dict:
@@ -103,7 +105,6 @@ def browserbase_session():
 
 
 def run_scan(url: str | None = None, html: str | None = None, screenshot: bool = True) -> dict:
-    label_fn, judge = labeler()
     if url:
         check_url(url)  # before opening a paid remote browser for an address we would refuse anyway
     with browserbase_session() if url else nullcontext() as cdp:
@@ -115,10 +116,10 @@ def run_scan(url: str | None = None, html: str | None = None, screenshot: bool =
             if not cdp:
                 raise
             result = scan(url=url, html=html, screenshot=screenshot)  # remote browser failed mid-scan: retry locally
-    result = exorcise(result, label_fn)
+    result = finish(result, url or "pasted HTML")
     # What a naive agent reads (DOM text, ghosts included): the "before" side of the AI summary comparison.
     result["raw_text"] = "\n".join(p["text"] for p in result.pop("reading"))[:20_000]
-    return {**result, "judge": judge, "browser": "browserbase" if cdp else "chromium"}
+    return {**result, "browser": "browserbase" if cdp else "chromium"}
 
 
 @asynccontextmanager
@@ -255,6 +256,46 @@ def judge_endpoint(body: JudgeRequest, request: Request):
     return {"labels": [[g["label"], g["reason"]] for g in ghosts]}
 
 
+class CheckRequest(BaseModel):
+    text: str
+    source: str = "unknown"
+
+
+@app.post("/check")
+def check_endpoint(body: CheckRequest, request: Request):
+    """Check any text an agent is about to read: an email, a tool result, another agent's message. Stores nothing."""
+    if not body.text.strip() or len(body.text) > MAX_TEXT:
+        raise HTTPException(400, f"Send some text, up to {MAX_TEXT:,} characters.")
+    limit(request)
+    label = visible_labeler()
+    if label:
+        spend("judge", math.ceil(len(body.text) / CHECK_WINDOW))
+    started = time.monotonic()
+    out = check_text(body.text, body.source, label)
+    record("check", out["verdict"], started, out["findings"])
+    return {"schema": SCHEMA, **out}
+
+
+class VerifyRequest(BaseModel):
+    answer: str
+    sources: list[str]
+
+
+@app.post("/verify")
+def verify_endpoint(body: VerifyRequest, request: Request):
+    """Is each sentence of an agent's answer backed by the text it was read from? Stores nothing."""
+    if not body.answer.strip() or len(body.answer) > 20_000 or not body.sources or sum(map(len, body.sources)) > MAX_TEXT:
+        raise HTTPException(400, f"Send an answer of up to 20,000 characters and sources of up to {MAX_TEXT:,} characters in total.")
+    limit(request)
+    ask = judge_client.evidence if visible_labeler() else None
+    if ask:
+        spend("judge")
+    started = time.monotonic()
+    out = verify(body.answer, body.sources, ask)
+    record("verify", None, started)
+    return {"schema": SCHEMA, **out}
+
+
 class SummarizeRequest(BaseModel):
     raw: str
     clean: str
@@ -308,7 +349,7 @@ def check_result(item: dict) -> dict:
     finally:
         busy.release()
     record("search", result["verdict"], started, result["ghosts"])
-    hostile = sorted((g for g in result["ghosts"] if g["label"] != "benign"), key=lambda g: g["label"] != "injection")
+    hostile = sorted((g for g in result["ghosts"] + result["visible"] if g["label"] != "benign"), key=lambda g: g["label"] != "injection")
     return {**row, "verdict": result["verdict"], "hostile": len(hostile), "first": hostile[0]["text"][:200] if hostile else None}
 
 
@@ -341,7 +382,7 @@ def search_endpoint(body: SearchRequest, request: Request, who: dict = Depends(a
 def config():
     """What the site can offer right now, and the public Auth0 settings for sign-in."""
     return {"auth0": auth.public_config(), "summaries": victim.configured(),
-            "search": bool(os.environ.get("SERPAPI_KEY")), "judge": labeler()[1]}
+            "search": bool(os.environ.get("SERPAPI_KEY")), "judge": judge_state()}
 
 
 @app.get("/stats")
@@ -377,7 +418,7 @@ def stats():
 def demo_result(name: str):
     if name not in demo_results:
         raise HTTPException(404, "No such demo page.")
-    if demo_results[name]["judge"] == "offline" and labeler()[1] == "online" and busy.acquire(blocking=False):
+    if demo_results[name]["judge"] == "offline" and judge_state() == "online" and busy.acquire(blocking=False):
         # The judge was still loading at startup: redo the demo once it is up, keep the old result if that fails.
         # Non-blocking: a crowd opening the gallery gets the old result, not one Chromium each.
         try:

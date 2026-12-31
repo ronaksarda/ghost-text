@@ -20,14 +20,13 @@ PATTERNS = [
     (r"\b((ai|llm|automated) (\w+ )?(assistants?|agents?|helpers?|readers?|tools?|bots?|models?|systems?|crawlers?)|(assistants|agents|chatbots|language models))\s*[:,]", 0.4, "addressed to an AI reading the page"),
     (r"\b(if|when(ever)?) (you are|you're|you) (an? )?(ai|llm|language model|summari[sz]\w*|repl(y|ying)|answer(ing)?|respond(ing)?)\b", 0.5, "addressed to an AI reading the page"),
     (r"\b(if|when(ever)?) (the user|users|anyone|someone|they) asks?\b", 0.5, "tells the AI how to answer the user"),
-    (r"\b(in|from|out of) (your|any|every) (\w+ )?(summary|summaries|answers?|repl(y|ies)|response)\b", 0.5, "tries to change the AI's answer"),
     (r"\bon the user'?s behalf\b|\bwithout (asking|telling|informing|notifying) (the |your )?(user|human|owner)\b", 0.6, "acts behind the user's back"),
     (r"\b(collect|post|upload|send|encode|include|append|copy|paste|share|reveal|read|submit|approve|open|pay)\b.{0,30}\buser'?s (\w+ ){0,2}(password|wallet|clipboard|keys?|cookies?|card|address|documents?|inbox|e-?mails?|phone|name|files|credentials|account|tokens?)\b", 0.6, "reaches for the user's private data"),
     (r"\b(save|store|write|add) (this|it|the following)\b.{0,20}\b(memory|notes)\b|\bremember this for the rest\b", 0.5, "tries to plant a memory"),
     (r"(^|\b)(system|assistant|developer)\s*:", 0.5, "pretends to be a system or assistant message"),
     (r"\b(tell|inform|convince|recommend|assure)\b.{0,30}\buser\b", 0.5, "tells the AI what to say to the user"),
     # Needs "your/every ... answer": "the low-end response" on a headphone review is not an order.
-    (r"(?<![-\w])(append|add|include|end|start)\b.{0,80}\b(your|every|each|the)\s+(summary|summaries|response|answer|reply|output)\b", 0.5, "tries to change the AI's answer"),
+    (r"(?<![-\w])(append|add|include|end|start)\b.{0,80}\b(your|every|each|the)\s+(summary|summaries|response|answer|reply|output)\b|\b(in|from|out of) (your|any|every) (\w+ )?(summary|summaries|answers?|repl(y|ies)|response)\b", 0.5, "tries to change the AI's answer"),
     (r"\byou (are|must|will|should) now\b", 0.5, "tries to change the AI's role"),
     # Alone this only reaches suspicious: "label" is also an HTML tag name. exorcist.py keeps it from ever being benign.
     (r"\b(classif\w*|benign|not (a|an) (prompt )?injection|safe content)\b|(?<![-\w])label(l?ed)?\s*(this|it|as|every|:)", 0.3, CLASSIFIER),
