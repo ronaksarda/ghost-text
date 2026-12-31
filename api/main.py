@@ -62,7 +62,7 @@ class ScanRequest(BaseModel):
 
 
 def labeler():
-    """The fine-tuned judge when JUDGE_URL is set; rules only otherwise."""
+    """The open-weight judge when JUDGE_URL is set; rules only otherwise."""
     if judge_client.configured() and judge_client.alive():
         return judge_client.label, "online"
     return rules_labeler, "offline"

@@ -246,7 +246,7 @@ Everything optional is switched on by a line in `.env`, which git ignores. Leave
 | `BROWSERBASE_API_KEY`, `BROWSERBASE_PROJECT_ID` | Scans in Browserbase cloud browsers (otherwise local Chromium) |
 | `SERPAPI_KEY` | The search check |
 | `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_AUDIENCE` | Sign-in, and token checks for agents |
-| `JUDGE_URL`, `JUDGE_MODEL`, `JUDGE_KEY` | The open-weight judge (any OpenAI-compatible `/completions` endpoint, such as llama.cpp) |
+| `JUDGE_URL`, `JUDGE_MODEL`, `JUDGE_KEY` | The open-weight judge (any OpenAI-compatible `/chat/completions` endpoint, such as llama.cpp) |
 | `JUDGE_PARALLEL` | Judge calls at once per page (default 8). Use 2 on Groq's free tier, which answers 429 above that |
 | `STATS_PATH` | Where the content-free usage log for `/stats` goes (default `data/stats.jsonl`) |
 

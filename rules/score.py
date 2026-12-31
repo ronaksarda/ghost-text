@@ -1,4 +1,4 @@
-"""Rule pre-score. Cheap and explainable; the fine-tuned judge refines it."""
+"""Rule pre-score. Cheap and explainable; the open-weight judge refines it."""
 import base64
 import binascii
 import re
