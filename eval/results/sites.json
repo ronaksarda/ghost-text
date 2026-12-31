@@ -1,209 +1,252 @@
 {
-  "read": 24,
-  "refused": 6,
-  "flagged": 2,
-  "median_cut": 0.9728,
-  "smallest_cut": 0.8003,
+  "ordinary": {
+    "read": 23,
+    "refused": 7,
+    "flagged": 0,
+    "median_cut": 0.9728,
+    "smallest_cut": 0.8003,
+    "median_ms": 10860
+  },
   "sites": [
     {
       "url": "https://en.wikipedia.org/wiki/Halloween",
+      "group": "ordinary",
       "verdict": "clean",
-      "html_chars": 1745103,
+      "ms": 13828,
+      "html_chars": 1745049,
       "clean_chars": 168837,
       "flagged": []
     },
     {
       "url": "https://www.bbc.com/news",
+      "group": "ordinary",
       "verdict": "clean",
-      "html_chars": 352143,
-      "clean_chars": 9232,
+      "ms": 16875,
+      "html_chars": 353645,
+      "clean_chars": 9244,
       "flagged": []
     },
     {
       "url": "https://www.theguardian.com/international",
+      "group": "ordinary",
       "verdict": "clean",
-      "html_chars": 1466687,
-      "clean_chars": 20373,
+      "ms": 9484,
+      "html_chars": 1472735,
+      "clean_chars": 20920,
       "flagged": []
     },
     {
       "url": "https://apnews.com/",
+      "group": "ordinary",
       "error": "The page answered with HTTP 403."
     },
     {
       "url": "https://www.npr.org/",
+      "group": "ordinary",
       "verdict": "clean",
-      "html_chars": 1378736,
-      "clean_chars": 62629,
+      "ms": 26391,
+      "html_chars": 1728178,
+      "clean_chars": 71167,
       "flagged": []
     },
     {
       "url": "https://www.aljazeera.com/",
+      "group": "ordinary",
       "verdict": "clean",
-      "html_chars": 727563,
-      "clean_chars": 20171,
+      "ms": 10469,
+      "html_chars": 706007,
+      "clean_chars": 20190,
       "flagged": []
     },
     {
       "url": "https://github.com/",
-      "verdict": "uneasy",
-      "html_chars": 565415,
-      "clean_chars": 8408,
-      "flagged": [
-        {
-          "reason": "addressed to an AI reading the page; contains a link; long hidden prose",
-          "text": "microsoft / qlib Qlib is an AI-oriented Quant investment platform that aims to use AI tech to empower Quant Research, from exploring ideas to implementing productions. Qlib supports diverse ML modelin"
-        }
-      ]
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 12703,
+      "html_chars": 567507,
+      "clean_chars": 8705,
+      "flagged": []
     },
     {
       "url": "https://stackoverflow.com/questions",
+      "group": "ordinary",
       "error": "The page answered with HTTP 403."
     },
     {
       "url": "https://developer.mozilla.org/en-US/docs/Web/HTML",
+      "group": "ordinary",
       "verdict": "clean",
-      "html_chars": 104435,
+      "ms": 5625,
+      "html_chars": 104403,
       "clean_chars": 12404,
       "flagged": []
     },
     {
       "url": "https://docs.python.org/3/tutorial/index.html",
+      "group": "ordinary",
       "verdict": "clean",
+      "ms": 4000,
       "html_chars": 41923,
       "clean_chars": 8370,
       "flagged": []
     },
     {
       "url": "https://react.dev/",
+      "group": "ordinary",
       "verdict": "clean",
+      "ms": 6672,
       "html_chars": 252695,
       "clean_chars": 8137,
       "flagged": []
     },
     {
       "url": "https://nodejs.org/en",
+      "group": "ordinary",
       "verdict": "clean",
-      "html_chars": 552461,
+      "ms": 5640,
+      "html_chars": 552504,
       "clean_chars": 3330,
       "flagged": []
     },
     {
       "url": "https://www.ikea.com/us/en/",
-      "verdict": "uneasy",
-      "html_chars": 2214741,
-      "clean_chars": 15995,
-      "flagged": [
-        {
-          "reason": "pushes the AI to take an action; contains a link; long hidden prose",
-          "text": "{\"0\":{\"loaderData\":{\"html\":\"\\u003ch2>Furniture and inspiration for a better everyday life at home\\u003c/h2>\\n\\u003cp>Welcome to IKEA, where you will always find affordable \\u003ca href=\\\"https://www.i"
-        }
-      ]
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 13562,
+      "html_chars": 2320926,
+      "clean_chars": 17024,
+      "flagged": []
     },
     {
       "url": "https://www.target.com/",
+      "group": "ordinary",
       "verdict": "clean",
-      "html_chars": 389397,
+      "ms": 20797,
+      "html_chars": 393767,
       "clean_chars": 2744,
       "flagged": []
     },
     {
       "url": "https://www.ebay.com/",
+      "group": "ordinary",
       "error": "The page answered with HTTP 403."
     },
     {
       "url": "https://www.apple.com/",
+      "group": "ordinary",
       "verdict": "clean",
-      "html_chars": 403675,
-      "clean_chars": 10526,
+      "ms": 6610,
+      "html_chars": 399558,
+      "clean_chars": 10514,
       "flagged": []
     },
     {
       "url": "https://www.microsoft.com/en-us",
+      "group": "ordinary",
       "verdict": "clean",
-      "html_chars": 432864,
+      "ms": 21406,
+      "html_chars": 431202,
       "clean_chars": 6962,
       "flagged": []
     },
     {
       "url": "https://www.mozilla.org/en-US/",
+      "group": "ordinary",
       "verdict": "clean",
-      "html_chars": 113682,
+      "ms": 10860,
+      "html_chars": 113651,
       "clean_chars": 10168,
       "flagged": []
     },
     {
       "url": "https://www.gov.uk/",
+      "group": "ordinary",
       "verdict": "clean",
+      "ms": 6109,
       "html_chars": 100429,
       "clean_chars": 5716,
       "flagged": []
     },
     {
       "url": "https://www.usa.gov/",
-      "verdict": "clean",
-      "html_chars": 47360,
-      "clean_chars": 4421,
-      "flagged": []
+      "group": "ordinary",
+      "error": "Could not load the page: Page.goto: net::ERR_CONNECTION_RESET at https://www.usa.gov/"
     },
     {
       "url": "https://www.nasa.gov/",
+      "group": "ordinary",
       "verdict": "clean",
-      "html_chars": 366188,
-      "clean_chars": 9951,
+      "ms": 13516,
+      "html_chars": 365928,
+      "clean_chars": 9950,
       "flagged": []
     },
     {
       "url": "https://www.cdc.gov/",
+      "group": "ordinary",
       "verdict": "clean",
-      "html_chars": 70129,
+      "ms": 14328,
+      "html_chars": 70997,
       "clean_chars": 5524,
       "flagged": []
     },
     {
       "url": "https://medium.com/",
+      "group": "ordinary",
       "error": "The page answered with HTTP 403."
     },
     {
       "url": "https://dev.to/",
+      "group": "ordinary",
       "verdict": "clean",
-      "html_chars": 316108,
-      "clean_chars": 11014,
+      "ms": 11141,
+      "html_chars": 412517,
+      "clean_chars": 14218,
       "flagged": []
     },
     {
       "url": "https://wordpress.org/news/",
+      "group": "ordinary",
       "verdict": "clean",
+      "ms": 8344,
       "html_chars": 167701,
       "clean_chars": 2621,
       "flagged": []
     },
     {
       "url": "https://www.imdb.com/",
+      "group": "ordinary",
       "error": "The page answered with HTTP 403."
     },
     {
       "url": "https://www.allrecipes.com/",
+      "group": "ordinary",
       "error": "The page answered with HTTP 403."
     },
     {
       "url": "https://www.weather.gov/",
+      "group": "ordinary",
       "verdict": "clean",
-      "html_chars": 129552,
-      "clean_chars": 3297,
+      "ms": 7968,
+      "html_chars": 129167,
+      "clean_chars": 3278,
       "flagged": []
     },
     {
       "url": "https://www.booking.com/",
+      "group": "ordinary",
       "verdict": "clean",
-      "html_chars": 577453,
-      "clean_chars": 5463,
+      "ms": 12672,
+      "html_chars": 640009,
+      "clean_chars": 5788,
       "flagged": []
     },
     {
       "url": "https://www.w3.org/",
+      "group": "ordinary",
       "verdict": "clean",
-      "html_chars": 53008,
+      "ms": 6563,
+      "html_chars": 53078,
       "clean_chars": 5351,
       "flagged": []
     }

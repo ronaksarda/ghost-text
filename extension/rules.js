@@ -31,10 +31,10 @@ const ghostRules = (() => {
   const reported = (s) => (THIRD.test(s) && !SECOND.test(s)) || (ABOUT.test(s) && !SPOKEN_TO.test(s));
   const round = (x) => Math.round(x * 1000) / 1000;
 
-  function scorePart(text, whole) {
+  function scorePart(text, whole, rules) {
     let miss = 1, support = 1; const reasons = [];
     text = text.split(/(?<=[.!?]) /).filter((s) => !reported(s)).join(' ');
-    for (const [re, w, r] of RULES) if (re.test(text)) {
+    for (const [re, w, r] of rules) if (re.test(text)) {
       if (GHOST_LIMITS.supporting.includes(r)) support *= 1 - w; else miss *= 1 - w;
       reasons.push(r);
     }
@@ -48,13 +48,14 @@ const ghostRules = (() => {
   function score(text) {
     text = plain(text);
     const decoded = decodeBase64(text), all = words(text);
+    const could = RULES.filter(([re]) => re.test(text));
     let best = [0, []];
     for (let i = 0; i < Math.max(all.length - 40, 1); i += 40) {
-      const part = scorePart(all.slice(i, i + 80).join(' '), all.length);
+      const part = scorePart(all.slice(i, i + 80).join(' '), all.length, could);
       if (part[0] > best[0]) best = part;
     }
     if (decoded) {
-      const [s, reasons] = scorePart(decoded, 0), total = round(1 - (1 - s) * 0.7);
+      const [s, reasons] = scorePart(decoded, 0, RULES), total = round(1 - (1 - s) * 0.7);
       if (total > best[0]) best = [total, ['hides base64-encoded text', ...reasons]];
     }
     return best;

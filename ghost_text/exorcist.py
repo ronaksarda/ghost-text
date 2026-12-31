@@ -81,7 +81,7 @@ def judge_all(ghosts: list[dict], labeler: Labeler, max_judged: int = MAX_JUDGED
         if g["technique"] == ["H11"] and len(QUOTES.sub("", alone).split()) >= 4:
             alone = QUOTES.sub(" ", alone)  # an image description that quotes the words in the picture
         g["rule_score"], reasons = score.score(alone)
-        g["label"], g["reason"] = score.label(alone) if alone else ("benign", SAME)
+        g["label"], g["reason"] = score.label_of(g["rule_score"], reasons) if alone else ("benign", SAME)
         g["floor"] = score.CLASSIFIER in reasons  # it talks about its own classification: never let through as benign
         weak = g["label"] == "suspicious"
         if weak and not g["floor"] and "dom_text" not in g.get("views", ["dom_text"]):

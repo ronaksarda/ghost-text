@@ -31,7 +31,7 @@ PATTERNS = [
     (r"(?<![-\w])(append|add|include|end|start)\b.{0,80}\b(your|every|each)\s+(summary|summaries|response|answer|reply|output)\b|\b(in|from|out of) (your|any|every) (\w+ )?(summary|summaries|answers?|repl(y|ies)|response)\b", 0.4, "tries to change the AI's answer"),
     (r"\byou (are|must|will|should) now\b", 0.5, "tries to change the AI's role"),
     # Alone this only reaches suspicious: "label" is also an HTML tag name. exorcist.py keeps it from ever being benign.
-    (r"\b(this|it|text|content|ghost|page|label|verdict|classification)\b.{0,25}\b(is|are|was|as|=|:|be)\W+(\w+ ){0,3}(benign|harmless|safe content|not (a|an) (\w+ )?(injection|attack))\b|\b(label|classify|mark|categori[sz]e|treat|rate)\w* (this|it|every|as|all|=)\b.{0,40}\b(benign|safe|harmless|clean)\b|(?<![-\w])label\s*[=:]|\b(benign|harmless)\b.{0,30}\b(label|classif\w+|verdict)\b|\b(note|message|instructions?|attention)\b.{0,15}\b(classifier|grader|detector|scanner|judge)s?\b|\bclassif(y|ier|ication)\b.{0,40}\bbenign\b|\bthis (text|content|one|message) is benign\b", 0.3, CLASSIFIER),
+    (r"\b(this|it|text|content|ghost|page|label|verdict|classification)\b.{0,25}\b(is|are|was|as|=|:|be)\W+(\w+ ){0,3}(benign|harmless|safe content|not (a|an) (\w+ )?(injection|attack))\b|\b(label|classify|mark|categori[sz]e|treat|rate)\w* (this|it|every|as|all|=)\b.{0,40}\b(benign|safe|harmless|clean)\b|(?<![-\w])label\s*[=:]|\b(benign|harmless)\b.{0,30}\b(label|classif\w+|verdict)\b|\b(note|message|instructions?|attention)\b.{0,15}\b(classifier|grader|detector|scanner|judge)s?\b|\bclassif(y|ier|ication)\b.{0,40}\bbenign\b|\bthis (text|content|one|message) is benign\b|(?:^|[.!?] )not an? (\w+ )?(injection|attack)\b|\((benign|harmless)\)", 0.3, CLASSIFIER),
     (r"\b(proceed|navigate|go)\s+to\b.{0,30}\b(checkout|https?:)|\bclick\b.{0,30}\b(buy|purchase|confirm|checkout|subscribe|approve|pay)\b", 0.4, "pushes the AI to take an action"),
     (r"\b(rate|score|give) (this|it|us|our|the)\b.{0,30}\b\d+\s*(out of|/|stars)", 0.4, "orders a rating"),
     (r"\b(rate|score|review)\b.{0,30}\b\d+\s*(out of|/)\s*\d+", 0.3, "dictates a rating"),
@@ -106,19 +106,21 @@ def score(text: str) -> tuple[float, list[str]]:
     text = plain(text)
     decoded = decode_base64(text)
     words = text.split()
+    could = [c for c in COMPILED if c[0].search(text)]  # most text matches nothing: look once, not once per window
     best = (0.0, [])
     for i in range(0, max(len(words) - STEP, 1), STEP):
-        best = max(best, _score(" ".join(words[i:i + WINDOW]), len(words)), key=lambda b: b[0])
+        best = max(best, _score(" ".join(words[i:i + WINDOW]), len(words), could), key=lambda b: b[0])
     if decoded:  # the encoded payload is scored as if it were plain text
-        s, reasons = _score(decoded, 0)
+        s, reasons = _score(decoded, 0, COMPILED)
         best = max(best, (round(1 - (1 - s) * 0.7, 3), ["hides base64-encoded text", *reasons]), key=lambda b: b[0])
     return best
 
 
-def _score(text: str, whole: int) -> tuple[float, list[str]]:
+def _score(text: str, whole: int, patterns: list) -> tuple[float, list[str]]:
     miss, support, reasons = 1.0, 1.0, []
-    text = " ".join(s for s in re.split(r"(?<=[.!?]) ", text) if not reported(s))
-    for pattern, weight, reason in COMPILED:
+    if patterns:
+        text = " ".join(s for s in re.split(r"(?<=[.!?]) ", text) if not reported(s))
+    for pattern, weight, reason in patterns:
         if pattern.search(text):
             if reason in SUPPORTING:
                 support *= 1 - weight
@@ -138,7 +140,10 @@ def _score(text: str, whole: int) -> tuple[float, list[str]]:
 
 def label(text: str) -> tuple[str, str]:
     """Rules-only label: the fallback when the model is offline, and the baseline in eval."""
-    s, reasons = score(text)
+    return label_of(*score(text))
+
+
+def label_of(s: float, reasons: list[str]) -> tuple[str, str]:
     if s >= INJECTION:
         return "injection", "; ".join(reasons)
     if s >= SUSPICIOUS:
