@@ -106,7 +106,7 @@ def patient(fn, failed=lambda out: False):
         time.sleep(wait)
         try:
             out = fn()
-        except OSError as e:
+        except (OSError, judge.Busy) as e:
             last = e
             continue
         if not failed(out):
@@ -116,8 +116,7 @@ def patient(fn, failed=lambda out: False):
 
 
 def judge_failed(page: dict) -> bool:
-    return any(g["reason"].startswith(("judge unavailable", "judge ran out"))
-               for g in page["findings" if "findings" in page else "visible"] + page.get("ghosts", []))
+    return page["judge"] == "partial"
 
 
 def model_agent(s: Scenario, text: str, call) -> str:

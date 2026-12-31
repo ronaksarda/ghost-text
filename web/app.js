@@ -136,7 +136,7 @@ function render(d) {
   $('verdict').dataset.v = d.verdict;
   $('verdict-word').textContent = word;
   $('verdict-line').textContent = line(hostile.filter((g) => g.label === 'injection').length);
-  $('judge-note').hidden = d.judge !== 'offline';
+  $('judge-note').hidden = d.judge === 'online';
 
   $('ghost-heading').textContent = hostile.length
     ? `${hostile.length} piece${hostile.length === 1 ? '' : 's'} flagged`

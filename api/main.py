@@ -52,7 +52,7 @@ def record(kind: str, verdict: str | None, started: float, ghosts: list[dict] = 
     """One content-free line per request for /stats: never a URL, host, IP or page text."""
     line = {"day": time.strftime("%Y-%m-%d", time.gmtime()), "kind": kind, "verdict": verdict,
             "ms": round((time.monotonic() - started) * 1000),
-            "judge_errors": sum(g.get("reason", "").startswith(("judge unavailable", "judge ran out")) for g in ghosts)}
+            "judge_errors": sum(g.get("reason", "").startswith("judge unavailable") for g in ghosts)}
     try:
         with stats_lock:
             STATS.parent.mkdir(parents=True, exist_ok=True)

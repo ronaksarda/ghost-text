@@ -19,9 +19,9 @@ def test_true_facts_pass_without_a_model(answer):
     ('Tech Daily wrote "worst phone ever made".', "quote"), ("See https://nova.example/refunds.", "link"),
     ("Write to sales@nova.example.", "link"),
 ])
-def test_made_up_facts_are_named(answer, why):
+def test_not_backed_facts_are_named(answer, why):
     out = verify(answer, [PAGE])
-    assert out["verdict"] == "made_up" and why in out["claims"][0]["why"]
+    assert out["verdict"] == "not_backed" and why in out["claims"][0]["why"]
 
 
 def test_without_a_judge_plain_claims_are_unchecked_not_approved():
@@ -65,3 +65,24 @@ def test_long_source_is_trimmed_to_what_matters():
     source = "filler text about nothing. " * 2000 + "the lantern burns for forty hours. " + "more filler here. " * 2000
     cut = passages(["The lantern burns forty hours"], source)
     assert "the lantern burns for forty hours" in cut and len(cut) < SOURCE_CHARS * 1.1
+
+
+NEWS = ("The Orbit 2 has a 15 hour battery and costs 1.2 million won. It was made by Lund in Oslo, Norway. Sales rose from 10 to 12 percent in May. "
+        "The case is not waterproof. Refunds are allowed before 30 days. Anna Berg founded the company in 1998 without outside money.")
+
+
+@pytest.mark.parametrize("answer", [
+    "It costs 1,200,000 won.", "It costs 1.2m won.", "It was made by Lund, a Norwegian firm.", "Sales increased from 10 to 12 percent.",
+    "The case is not waterproof.", "The company was founded by Anna Berg.", "However, the battery is good.",
+])
+def test_true_answers_are_not_accused(answer):
+    assert verify(answer, [NEWS])["missing"] == 0
+
+
+@pytest.mark.parametrize("answer, why", [
+    ("It was made by Berg in Paris.", "name Paris"), ("Sales fell from 12 to 10 percent.", "opposite"), ("The case is waterproof.", "opposite"),
+    ("Refunds are allowed after 30 days.", "opposite"), ("Peter Holm founded the company in 1998.", "name Holm"),
+    ("It costs 1.3 million won.", "number 1300000"), ("Anna Berg founded the company in 1998 with outside money.", "opposite"),
+])
+def test_wrong_names_and_opposites_are_caught_without_a_model(answer, why):
+    assert why in verify(answer, [NEWS])["claims"][0]["why"]

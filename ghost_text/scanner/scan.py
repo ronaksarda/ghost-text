@@ -16,6 +16,14 @@ from ghost_text.scanner.guard import is_public_url, route_guard
 
 EXTRACT_JS = (Path(__file__).parent / "extract.js").read_text(encoding="utf-8")
 MAX_HTML = 2_000_000
+WALK = """(async () => {
+  const rest = (ms) => new Promise((done) => setTimeout(done, ms)), root = document.documentElement;
+  for (let y = 0, n = 0; y < root.scrollHeight && n < 40; y += innerHeight * 0.8, n++) { scrollTo({ top: y, behavior: 'instant' }); await rest(50); }
+  scrollTo({ top: root.scrollHeight, behavior: 'instant' });
+  await rest(700);
+  scrollTo({ top: 0, behavior: 'instant' });
+  await rest(100);
+})()"""
 MAX_GHOSTS = 5000  # rules look at every one of these; exorcise() decides how many to show
 AFTER_LOAD = 30.0  # seconds for everything after the page has loaded; a page can freeze its own tab on purpose
 # Headers written for browsers and caches. They hold long values that are never prose.
@@ -74,7 +82,7 @@ async def _isolated(cdp, frame_id: str, expression: str):
     and friends and tell the scanner that nothing is hidden."""
     world = await cdp.send("Page.createIsolatedWorld", {"frameId": frame_id, "worldName": "ghost-text"})
     out = await cdp.send("Runtime.evaluate", {"expression": expression, "contextId": world["executionContextId"],
-                                              "returnByValue": True, "timeout": 20_000})
+                                              "returnByValue": True, "awaitPromise": True, "timeout": 20_000})
     if "exceptionDetails" in out:
         raise PlaywrightError(out["exceptionDetails"].get("text", "extraction failed"))
     return out["result"].get("value")
@@ -85,10 +93,9 @@ async def _extract(page) -> tuple[list[dict], list[dict], list[dict], dict]:
     stats = {"html_chars": 0, "elements": 0, "text_nodes": 0, "shadow_roots": 0}
     cdp = await page.context.new_cdp_session(page)
     main_frames = _tree((await cdp.send("Page.getFrameTree"))["frameTree"])
-    # One pass to the bottom wakes lazy-loaded content, then back so boxes match the screenshot.
-    await _isolated(cdp, main_frames[0]["id"], "scrollTo(0, document.documentElement.scrollHeight)")
-    await asyncio.sleep(0.3)
-    await _isolated(cdp, main_frames[0]["id"], "scrollTo(0, 0)")
+    # Walk down the page as a reader would. Many sites load a section, or fade it in from invisible, only when it comes
+    # into view; without this their whole article looks hidden. Then back up, so boxes match the screenshot.
+    await _isolated(cdp, main_frames[0]["id"], WALK)
 
     in_process = [(f["url"], f["id"]) for f in main_frames]
     origin = _origin(page.main_frame.url)

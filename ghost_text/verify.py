@@ -1,7 +1,8 @@
 """Did the agent make it up? Check an answer against the pages it was read from.
 
 Two checks. Both end in code, never in a model's opinion:
-1. Facts: every quote, number, link and email in a sentence must be in the source. No AI, no tokens.
+1. Facts: every quote, number, link, email and name in a sentence must be in the source, and the source must not say
+   the opposite. No AI, no tokens.
 2. Evidence (needs a judge): a model points at the words that back each sentence, and code confirms those words exist.
 This shows an answer matches its source. It can't show the source is true.
 """
@@ -10,7 +11,8 @@ import re
 import unicodedata
 from collections.abc import Callable
 
-NUMBER = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?(?:st|nd|rd|th|k|m|am|pm|kg|g|cm|mm|km|px|x|s|h)?(?!\w)")
+NUMBER = re.compile(r"(?<![\w.])(\d[\d,]*(?:\.\d+)?)(?: ?(thousand|million|billion|trillion|bn|k|m)\b|(?:st|nd|rd|th|am|pm|kg|g|cm|mm|km|px|x|s|h)?(?!\w))")
+SCALE = {"thousand": 1e3, "k": 1e3, "million": 1e6, "m": 1e6, "billion": 1e9, "bn": 1e9, "trillion": 1e12}
 NEGATION = re.compile(r"\b(not|no|never|without|cannot|isn't|aren't|wasn't|doesn't|don't|didn't|won't|can't)\b")
 LINK = re.compile(r"https?://[^\s\"'<>)\]]+|(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]{0,190}\w")
 QUOTE = re.compile(r"\"([^\"]{3,})\"")
@@ -27,8 +29,59 @@ def _plain(text: str) -> str:
     return " ".join(text.lower().split())
 
 
-def _numbers(text: str) -> set[str]:
-    return {f"{float(re.sub('[^0-9.]', '', n)):.10g}" for n in NUMBER.findall(LINK.sub(" ", text))}
+def _numbers(text: str) -> list[set[str]]:
+    """Each number with every way to read it: "1.2 million" is also 1200000, and "5m" may be metres or millions."""
+    out = []
+    for digits, unit in NUMBER.findall(LINK.sub(" ", text)):
+        n = float(digits.replace(",", ""))
+        out.append({f"{n:.12g}"} if not unit else {f"{n * SCALE[unit]:.12g}"} | ({f"{n:.12g}"} if unit in "km" else set()))
+    return out
+
+
+NAME = re.compile(r"(?<![\w'])[A-Z][^\W\d_]+(?:[-'][A-Z]?[^\W\d_]+)*")
+NOT_NAMES = set("i the a an it its this that these those they he she we you in on at by for from with and or but if as is are was were yes no not "
+                "monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october "
+                "november december however also overall according based note".split())
+
+
+def missing_names(claim: str, source: str) -> list[str]:
+    """Capitalised words inside a sentence that the source never uses. The first word is skipped: it is always capitalised."""
+    words = claim.split()
+    names = [m[0] for m in NAME.finditer(claim) if m.start() > len(words[0])] if words else []
+    if len(names) > max(4, len(words) * 0.4):
+        return []  # a headline, or a language that capitalises every noun
+    known = {w[:4] for w in re.findall(r"[^\W\d_]+", source)}  # first letters only: Norway backs "Norwegian"
+    return [f"name {n}" for n in dict.fromkeys(names) if n.lower() not in NOT_NAMES and _plain(n)[:4] not in known]
+
+
+OPPOSITES = [tuple(set(side.split()) for side in pair.split("|")) for pair in (
+    "rose rise rises rising increased increase increases increasing grew grow grows growing gained|fell fall falls falling decreased decrease decreases "
+    "decreasing dropped drop drops declined decline declines shrank lost", "higher more above over|lower less fewer below under",
+    "before|after", "first|last", "won wins win|lost loses lose", "accepted accepts approved allowed allows|rejected rejects denied refused banned blocks",
+    "open opened opens|closed closes shut", "true|false", "safe|unsafe dangerous", "cheaper cheapest|dearer pricier", "faster fastest|slower slowest",
+    "best|worst", "bigger larger largest biggest|smaller smallest", "with|without", "always|never", "includes included|excludes excluded")]
+
+
+def opposite(claim: str, source: str) -> str:
+    """The closest sentence in the source, if it says the reverse: rose for fell, or not waterproof for waterproof."""
+    want = _stems(claim)
+    if len(want) < 2:
+        return ""
+    said = set(re.findall(r"[\w']+", claim))
+    for sentence in re.split(r"(?<=[.!?]) ", source):
+        there = set(re.findall(r"[\w']+", sentence))
+        flips = [(a, b) for pair in OPPOSITES for a, b in (pair, pair[::-1]) if said & a and there & b and not said & b and not there & a]
+        # "without" has its own pair above. A long sentence can hold a "not" that has nothing to do with the claim.
+        negated = len(_stems(sentence)) <= len(want) + 2 and (
+            bool(NEGATION.search(claim.replace("without", ""))) != bool(NEGATION.search(sentence.replace("without", ""))))
+        if not flips and not negated:
+            continue
+        flipped = {w[:5] for a, b in flips for w in a}
+        rest = want - flipped
+        shared = len(rest & _stems(sentence)) / max(len(rest), 1)
+        if rest and shared >= (0.6 if flips else 0.99):
+            return sentence.strip()
+    return ""
 
 
 def _sentence_around(source: str, quote: str) -> str:
@@ -53,8 +106,8 @@ def missing_facts(claim: str, source: str) -> list[str]:
     """Checkable things in the claim that the source doesn't contain. Both already passed through _plain."""
     gone = [f'quote "{q}"' for q in QUOTE.findall(claim) if q.strip(" .,!?") not in source]
     gone += [f"link {x}" for x in LINK.findall(claim) if x.rstrip(".,;").rstrip("/") not in source]
-    there = _numbers(source) | {WORDS_FOR_NUMBERS[w] for w in re.findall(r"[a-z]+", source) if w in WORDS_FOR_NUMBERS}
-    return gone + [f"number {n}" for n in sorted(_numbers(claim) - there)]
+    there = set().union(*_numbers(source)) | {WORDS_FOR_NUMBERS[w] for w in re.findall(r"[a-z]+", source) if w in WORDS_FOR_NUMBERS}
+    return gone + [f"number {min(n, key=len)}" for n in _numbers(claim) if not n & there]
 
 
 def passages(claims: list[str], source: str, limit: int = SOURCE_CHARS) -> str:
@@ -73,11 +126,16 @@ def verify(answer: str, sources: list[str], ask: Asker | None = None) -> dict:
     rows = []
     for text in sentences(answer):
         claim = _plain(text)
-        missing = missing_facts(claim, source)
+        missing = missing_facts(claim, source) + missing_names(text, source)
+        reverse = "" if missing else opposite(claim, source)
         facts = _numbers(claim) or QUOTE.search(claim) or LINK.search(claim)
-        why = "not in the source: " + ", ".join(missing) if missing else "its numbers, quotes and links are in the source" if facts else ""
-        rows.append({"claim": text, "status": "missing" if missing else "unchecked",
-                     "why": why, "evidence": ""})
+        if missing:
+            row = ("missing", "not in the source: " + ", ".join(missing), "")
+        elif reverse:
+            row = ("missing", "the source seems to say the opposite", reverse[:300])
+        else:
+            row = ("unchecked", "its numbers, quotes and links are in the source" if facts else "", "")
+        rows.append({"claim": text, **dict(zip(("status", "why", "evidence"), row))})
     open_rows = [r for r in rows if r["status"] == "unchecked"]
     error = None
     if ask and open_rows and source:
@@ -97,7 +155,7 @@ def verify(answer: str, sources: list[str], ask: Asker | None = None) -> dict:
                 r.update(status="supported", why="", evidence=quote)
     bad = sum(r["status"] == "missing" for r in rows)
     unchecked = sum(r["status"] == "unchecked" for r in rows)
-    return {"verdict": "made_up" if bad else "unchecked" if unchecked else "grounded", "claims": rows,
+    return {"verdict": "not_backed" if bad else "unchecked" if unchecked else "grounded", "claims": rows,
             "missing": bad, "unchecked": unchecked, "judge": "error: " + error if error else "on" if ask else "off"}
 
 

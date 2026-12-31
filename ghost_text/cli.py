@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ghost_text import envfile
 
-HOSTILE = {"haunted", "uneasy", "made_up"}
+HOSTILE = {"haunted", "uneasy", "not_backed"}
 
 
 def _text(path: str) -> str:

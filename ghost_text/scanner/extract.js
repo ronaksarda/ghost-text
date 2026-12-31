@@ -170,7 +170,7 @@
   let lastBlock = null;
   const read = (text, el, ghost) => {
     const b = blockOf(el);
-    reading.push({ text, ghost, sep: b === lastBlock ? ' ' : '\n' });
+    reading.push({ text, ghost, sep: b === lastBlock ? ' ' : '\n', ...(el.closest('code,pre,blockquote,q,samp,kbd,textarea') ? { example: true } : {}) });
     lastBlock = b;
   };
 

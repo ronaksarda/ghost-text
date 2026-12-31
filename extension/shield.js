@@ -56,7 +56,11 @@
       const res = await chrome.runtime.sendMessage({ type: 'judge', ghosts: batch.map((x) => ({ text: x.text.slice(0, MAX_CHARS), technique: x.technique, context: '' })) }).catch(() => null);
       if (!res || !res.labels) { judgeState = 'offline'; break; }  // rules already ran; the page is never left unscanned
       judgeState = 'online';
-      batch.forEach((x, k) => { answers.set(x.text, res.labels[k]); settle(x); });
+      batch.forEach((x, k) => {
+        if (res.labels[k][1].startsWith('judge unavailable')) { judgeState = 'offline'; return; }  // no answer: ask again next time
+        answers.set(x.text, res.labels[k]);
+        settle(x);
+      });
     }
     report();
   }

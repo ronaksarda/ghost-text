@@ -32,7 +32,7 @@ def predict(rows: list[dict], labeler) -> tuple[list[str], float]:
             ghost = {"id": r["id"], "text": r["text"], "technique": r["technique"], "context": r["context"]}
             started = time.monotonic()
             out = exorcise({"ghosts": [ghost], "reading": []}, labeler)["ghosts"][0]
-            if not out["reason"].startswith(("judge unavailable", "judge ran out")):
+            if not out["reason"].startswith("judge unavailable"):
                 break
         else:
             raise SystemExit(f"The judge failed five times on {r['id']} ({out['reason']}). No results written.")

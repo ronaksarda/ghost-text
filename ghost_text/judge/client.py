@@ -14,8 +14,9 @@ import urllib.request
 from ghost_text.judge.prompt import MAX_WINDOWS, SEVERITY, SYSTEM, UNPARSED, VISIBLE, parse, user_message, visible_message, windows
 from ghost_text.verify import evidence_messages, parse_evidence
 
-TIMEOUT = 10
-_probe = {"at": 0.0, "ok": False}
+TIMEOUT = 8
+_probe = {"at": float("-inf"), "ok": False}
+_resting: dict[str, float] = {}  # endpoint and model -> when it will take calls again
 _answers: dict[str, tuple[str, str]] = {}  # the same cookie banner sits on every page of a site: ask about it once
 MAX_ANSWERS = 20_000
 
@@ -24,16 +25,25 @@ def configured() -> bool:
     return bool(os.environ.get("JUDGE_URL") and os.environ.get("JUDGE_MODEL"))
 
 
+class Busy(RuntimeError):
+    """The endpoint said "too many requests". Raised at once until it is ready, so nobody waits in line for a refusal."""
+
+
 def alive() -> bool:
-    """One tiny request, cached 30 s. A judge that is down or still loading means rules-only mode."""
-    if time.monotonic() - _probe["at"] > 30:
+    """Whether to ask the judge at all. A real answer in the last five minutes is proof enough: a probe spends quota too."""
+    now = time.monotonic()
+    if _resting.get(_endpoint("JUDGE"), 0) > now:
+        return False
+    if now - _probe["at"] > (300 if _probe["ok"] else 30):
         try:
-            chat([{"role": "user", "content": "Reply with ok."}], max_tokens=64, timeout=8)
-            _probe["ok"] = True
+            chat([{"role": "user", "content": "Reply with ok."}], max_tokens=64, timeout=3)
         except Exception:
-            _probe["ok"] = False
-        _probe["at"] = time.monotonic()
+            _probe.update(at=time.monotonic(), ok=False)
     return _probe["ok"]
+
+
+def _endpoint(prefix: str) -> str:
+    return f"{os.environ.get(f'{prefix}_URL')} {os.environ.get(f'{prefix}_MODEL')}"
 
 
 def chat(messages: list[dict], max_tokens: int = 400, timeout: float = TIMEOUT, prefix: str = "JUDGE") -> str:
@@ -45,16 +55,24 @@ def chat(messages: list[dict], max_tokens: int = 400, timeout: float = TIMEOUT, 
                                  data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json", "User-Agent": "ghost-text/1.0",
                                           "Authorization": f"Bearer {os.environ.get(f'{prefix}_KEY', '')}"})
-    for attempt in range(5):  # exorcise() caps the total wait, so retrying a 429 a few times is safe
+    endpoint = _endpoint(prefix)
+    for last in (False, True):
+        if _resting.get(endpoint, 0) > time.monotonic():
+            raise Busy("rate limit")
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 out = json.load(r)
             break
         except urllib.error.HTTPError as e:
-            # Free tiers rate-limit: wait as told, but never longer than the caller's budget allows.
-            if e.code != 429 or attempt == 4:
+            if e.code != 429:
                 raise
-            time.sleep(min(float(e.headers.get("retry-after") or 2), 5))
+            wait = float(e.headers.get("retry-after") or 2)
+            if last or wait > 2:
+                _resting[endpoint] = time.monotonic() + wait
+                raise Busy("rate limit") from e
+            time.sleep(wait)
+    if prefix == "JUDGE":
+        _probe.update(at=time.monotonic(), ok=True)
     text = out["choices"][0]["message"].get("content") or ""
     return text.split("</think>")[-1].strip()  # some servers inline the reasoning block
 
@@ -97,4 +115,4 @@ def label_visible(piece: dict) -> tuple[str, str]:
 
 def evidence(claims: list[str], source: str) -> dict[int, str]:
     """The words in the source that back each claim, as the model sees it. verify.py checks they are really there."""
-    return parse_evidence(chat(evidence_messages(claims, source), max_tokens=2000, timeout=30))
+    return parse_evidence(chat(evidence_messages(claims, source), max_tokens=2000))

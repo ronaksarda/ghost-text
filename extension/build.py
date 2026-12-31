@@ -9,7 +9,7 @@ import sys
 import zlib
 from pathlib import Path
 
-from ghost_text.rules.score import INJECTION, LOOKALIKES, PATTERNS, SUPPORTING, SUSPICIOUS
+from ghost_text.rules.score import ABOUT_ATTACKS, INJECTION, LOOKALIKES, PATTERNS, SECOND_PERSON, SPOKEN_TO, SUPPORTING, SUSPICIOUS, THIRD_PERSON
 
 HERE = Path(__file__).parent
 ROOT = HERE.parent
@@ -41,6 +41,7 @@ def main(argv: list[str]) -> None:
         f"const GHOST_API = {json.dumps(api)};\n"
         f"const GHOST_RULES = {json.dumps(rules)};\n"
         f"const GHOST_LOOKALIKES = {json.dumps(LOOKALIKES)};\n"
+        f"const GHOST_REPORTED = {json.dumps([p.pattern for p in (ABOUT_ATTACKS, SPOKEN_TO, THIRD_PERSON, SECOND_PERSON)])};\n"
         f"const GHOST_LIMITS = {json.dumps({'injection': INJECTION, 'suspicious': SUSPICIOUS, 'supporting': sorted(SUPPORTING)})};\n"
         f"const ghostExtract = {extract};\n", encoding="utf-8")
     for size in (16, 48, 128):

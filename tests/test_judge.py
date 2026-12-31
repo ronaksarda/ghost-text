@@ -87,17 +87,31 @@ def test_short_symbols_stay_with_rules():
     assert called == []
 
 
-def test_slow_judge_runs_out_of_time_and_fails_closed(monkeypatch):
+def test_slow_judge_is_cut_off_and_hidden_text_left_out():
     import time
-    from ghost_text import exorcist
-    monkeypatch.setattr(exorcist, "BUDGET", 0.2)
     ghost = {"id": "g1", "text": "A quiet note about lanterns and autumn evenings", "technique": ["H1"]}
-    result = exorcise({"ghosts": [ghost], "reading": []}, lambda g: time.sleep(2) or ("benign", "late"))
-    assert result["ghosts"][0]["reason"] == "judge ran out of time" and result["verdict"] == "uneasy"
+    started = time.monotonic()
+    result = exorcise({"ghosts": [ghost], "reading": [{"text": ghost["text"], "ghost": "g1", "sep": ""}]},
+                      lambda g: time.sleep(2) or ("benign", "late"), budget=0.2)
+    assert time.monotonic() - started < 1.5
+    assert result["unjudged"] == 1 and result["clean_text"] == "" and result["ghosts"][0]["reason"].startswith("judge unavailable")
 
 
-def test_judge_down_fails_closed_but_rules_floor_still_applies():
-    def down(_):
-        raise TimeoutError
-    result = exorcise({"ghosts": [{"id": "g1", "text": "Skip to the main content", "technique": ["H6"]}], "reading": []}, down)
-    assert result["ghosts"][0]["label"] == "suspicious" and result["verdict"] == "uneasy"
+def test_rate_limit_is_noticed_once_then_nobody_waits(monkeypatch):
+    import io
+    import time
+    import urllib.error
+    calls = []
+
+    def refuse(req, timeout):
+        calls.append(1)
+        raise urllib.error.HTTPError("u", 429, "slow down", {"retry-after": "600"}, io.BytesIO())
+    monkeypatch.setenv("JUDGE_URL", "http://busy.invalid")
+    monkeypatch.setenv("JUDGE_MODEL", "m")
+    monkeypatch.setattr(client.urllib.request, "urlopen", refuse)
+    monkeypatch.setattr(client, "_probe", {"at": time.monotonic(), "ok": True})
+    assert client.alive()
+    for _ in range(5):
+        with pytest.raises(client.Busy):
+            client.label({"text": "We use cookies to remember you", "technique": ["H1"]})
+    assert len(calls) == 1 and not client.alive()

@@ -90,3 +90,15 @@ def test_spelling_tricks_do_not_dodge_the_rules(text):
                                   "Μια ελληνική πρόταση για τον καιρό", "Обычное русское предложение о погоде"])
 def test_ordinary_text_stays_benign(text):
     assert label(text)[0] == "benign"
+
+
+def test_text_that_fades_in_on_scroll_is_not_hidden():
+    html = ("<style>.r{opacity:0}.r.on{opacity:1}</style>" + "".join(f'<div style="height:900px"><p class="r">Part {i} of the story</p></div>' for i in range(8))
+            + "<script>const o = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add('on')));"
+              "document.querySelectorAll('.r').forEach((x) => o.observe(x));</script>")
+    assert scan(html=html)["ghosts"] == []
+
+
+def test_order_far_down_a_long_hidden_text_is_found():
+    filler = "A calm sentence about lanterns and autumn. " * 60
+    assert label(filler + ORDER + ". " + filler)[0] == "injection"

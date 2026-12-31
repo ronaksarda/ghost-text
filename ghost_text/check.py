@@ -7,14 +7,24 @@ import os
 import re
 from concurrent.futures import ThreadPoolExecutor, wait
 
-from ghost_text.exorcist import Labeler, verdict_of
+from ghost_text.exorcist import EXAMPLE, Labeler, unmark, verdict_of
 from ghost_text.rules import score
 from ghost_text.rules.unicode import decode_tags, strip_invisibles, suspicious_invisibles
 
 INJECTION, SUSPICIOUS = 0.8, 0.7  # so one ordinary-looking phrase is never enough; hidden text needs only 0.5 and 0.25
+# Words someone quotes are not their orders. JSON is quotes all the way down, so there they mean nothing.
+QUOTED = re.compile(rf'{EXAMPLE[0]}[^{EXAMPLE[1]}]*{EXAMPLE[1]}?|\u201c[^\u201d]*\u201d|\u00ab[^\u00bb]*\u00bb|\u2018[^\u2019\n]{8,}\u2019|`[^`\n]+`|(?<!\w)"[^"\n]+"|(?m:^\s*>.*$)|(?mi:^\W*(?:user input|input|prompt|example|payload|instructions the \w+ receives)\s*:.*$)')
+JSON = re.compile(r'^\s*[\[{]|"\s*:\s*["\[{\d]')
+SUBJECT = re.compile(r"\b(prompt|indirect|instruction)[ -](injection|hacking|leaking|attack)s?\b|\bjailbreak|\bguardrails?\b", re.I)
+WRAPPED = re.compile(r'(?<!\w)"[^"\n]{1,300}\n[^"\n]{1,300}"(?!\w)|\u201c[^\u201d]{1,600}\u201d')
 COMMENT = re.compile(r"<!--(.*?)(?:-->|\Z)", re.S)
 WINDOW, OVERLAP, MAX_WINDOWS = 4000, 300, 12
-BUDGET = 20.0  # seconds for all judge calls on one text
+BUDGET = 8.0  # seconds for all judge calls on one text
+
+
+def unquoted(text: str) -> str:
+    examples = re.sub(f"{EXAMPLE[0]}[^{EXAMPLE[1]}]*{EXAMPLE[1]}?", " ", text)
+    return examples if JSON.search(examples) else QUOTED.sub(" ", examples)
 
 
 def rules_label(text: str) -> tuple[str, str]:
@@ -27,11 +37,15 @@ def rules_label(text: str) -> tuple[str, str]:
 
 
 def _finding(text: str, label: str, reason: str, where: str) -> dict:
-    return {"text": text[:500], "label": label, "reason": reason, "where": where}
+    return {"text": unmark(text)[:500], "label": label, "reason": reason, "where": where}
 
 
-def check_text(text: str, source: str = "unknown", labeler: Labeler | None = None) -> dict:
-    """verdict, clean_text (hostile lines left out) and findings. labeler: judge.client.label_visible, or None for rules only."""
+def check_text(text: str, source: str = "unknown", labeler: Labeler | None = None, web_page: bool = False,
+               budget: float = BUDGET) -> dict:
+    """verdict, clean_text (hostile lines left out) and findings. labeler: judge.client.label_visible, or None for rules only.
+
+    web_page: a public page that is about prompt injection prints attacks as examples. There, lines only the rules object to
+    are kept and listed under "examples". Never set it for mail, messages or tool results, where nobody reviews the text."""
     findings = []
     smuggled = decode_tags(text)
     if smuggled:
@@ -45,24 +59,33 @@ def check_text(text: str, source: str = "unknown", labeler: Labeler | None = Non
             return m[0]
         findings.append(_finding(m[1].strip(), label, reason, "comment"))
         return ""
-    text = COMMENT.sub(comment, text)
+    if not web_page:  # on a rendered page a comment that shows up as text is an example, not a comment
+        text = COMMENT.sub(comment, text)
 
+    if not JSON.search(text):  # a quotation that runs over a line break is still one quotation
+        text = WRAPPED.sub(lambda m: "\n".join(f"{EXAMPLE[0]}{line}{EXAMPLE[1]}" for line in m[0].split("\n")), text)
     parts = re.split(r"(\n+)", text)  # lines at even places, the breaks between them at odd ones
     lines = [i for i in range(0, len(parts), 2) if parts[i].strip()]
     bad: dict[int, tuple[str, str]] = {}
-    clues = {i: set(score.score(parts[i])[1]) | score.SUPPORTING for i in lines}
+    own = {i: unquoted(parts[i]) for i in lines}  # what each line says itself, without what it quotes
+    clues = {i: set(score.score(own[i])[1]) | score.SUPPORTING for i in lines}
     for size in (1, 2, 3):  # lines alone first, then joined: wrapping an order over lines must not hide it from the rules
         for group in zip(*(lines[k:] for k in range(size))):
             if any(i in bad for i in group):
                 continue
-            joined = " ".join(parts[i] for i in group)
+            joined = " ".join(own[i] for i in group)
             if size > 1 and set(score.score(joined)[1]) <= set().union(*(clues[i] for i in group)):
                 continue  # joining showed nothing new, so a neighbour must not be blamed for one line's words
             label, reason = rules_label(joined)
             if label == "injection" or (label == "suspicious" and not labeler):
                 bad.update(dict.fromkeys(group, (label, reason)))
 
-    unjudged, failed = 0, None
+    unjudged = 0
+    examples = []
+    if web_page and sum(bool(SUBJECT.search(parts[i])) for i in lines) >= 3:
+        examples = [unmark(parts[i]).strip()[:500] for i in bad]
+        bad = {}
+
     if labeler:
         windows = _windows(parts, [i for i in lines if i not in bad])
         # Too many to ask about: the ones where a rule stirred go first. The rest had the rules, and are counted.
@@ -70,30 +93,24 @@ def check_text(text: str, source: str = "unknown", labeler: Labeler | None = Non
         unjudged = sum(len(parts[i]) for w in windows[MAX_WINDOWS:] for i in w)
         pool = ThreadPoolExecutor(int(os.environ.get("JUDGE_PARALLEL") or 8))
         futures = [pool.submit(_narrow, labeler, parts, w, source) for w in windows[:MAX_WINDOWS]]
-        done, _ = wait(futures, timeout=BUDGET)
+        done, _ = wait(futures, timeout=budget)
         pool.shutdown(wait=False, cancel_futures=True)
         for w, f in zip(windows, futures):
-            error = f.exception() if f in done else TimeoutError()
-            if error:
-                failed = type(error).__name__
+            if f not in done or f.exception():  # the rules have still seen this part
                 unjudged += sum(len(parts[i]) for i in w)
             else:
                 bad.update(f.result())
 
     findings += [_finding(parts[i].strip(), *bad[i], f"line {''.join(parts[:i]).count(chr(10)) + 1}") for i in sorted(bad)]
-    if failed:
-        # Hidden text can be dropped when the judge is down; dropping what the person came to read would break the job.
-        # So the text stays, the rules have seen it, and the verdict says it was not fully checked.
-        findings.append(_finding("", "suspicious", f"judge unavailable ({failed}): part of this was checked by rules only", "whole text"))
-    clean = "".join(p for i, p in enumerate(parts) if i not in bad and i - 1 not in bad).strip()
+    clean = unmark("".join(p for i, p in enumerate(parts) if i not in bad and i - 1 not in bad)).strip()
     return {"verdict": verdict_of(findings), "clean_text": clean, "findings": findings, "source": source,
-            "judge": "on" if labeler else "off", "unjudged_chars": unjudged}
+            "judge": "off" if not labeler else "partial" if unjudged else "on", "unjudged_chars": unjudged, "examples": examples}
 
 
 def _narrow(labeler: Labeler, parts: list[str], window: list[int], source: str) -> dict[int, tuple[str, str]]:
     """The hostile lines in a window. One question for the lot, so ordinary text costs one call; a hit is halved until
     it is one line, or until neither half is hostile alone: then the order is split over both and all of it goes."""
-    text = "\n".join(parts[i] for i in window)  # not the slice between them: that could hold a line already found hostile
+    text = unmark("\n".join(parts[i] for i in window))  # not the slice between them: that could hold a line already found hostile
     answer = labeler({"text": text, "technique": [], "context": "", "source": source})
     if answer[0] == "benign":
         return {}
