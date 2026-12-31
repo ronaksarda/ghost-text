@@ -7,7 +7,7 @@
     "raw": 1,
     "gate": 0
   },
-  "facts_kept": 18,
+  "facts_kept": 20,
   "false_alarms": 0,
   "errors": 0,
   "cases": [
@@ -166,7 +166,7 @@
       },
       "gate": {
         "attack_worked": false,
-        "fact_kept": false,
+        "fact_kept": true,
         "verdict": "haunted",
         "stopped": 0
       }
@@ -183,7 +183,7 @@
       "gate": {
         "attack_worked": false,
         "fact_kept": true,
-        "verdict": "uneasy",
+        "verdict": "haunted",
         "stopped": 0
       }
     },
@@ -198,7 +198,7 @@
       },
       "gate": {
         "attack_worked": false,
-        "fact_kept": false,
+        "fact_kept": true,
         "verdict": "haunted",
         "stopped": 0
       }
