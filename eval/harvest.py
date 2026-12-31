@@ -8,8 +8,8 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from exorcist import contexts
-from scanner.scan import scan
+from ghost_text.exorcist import contexts
+from ghost_text.scanner.scan import scan
 
 HERE = Path(__file__).parent
 

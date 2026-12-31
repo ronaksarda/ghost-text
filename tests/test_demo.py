@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from exorcist import exorcise
-from scanner.scan import scan
+from ghost_text.exorcist import exorcise
+from ghost_text.scanner.scan import scan
 
 DEMO = Path(__file__).parent.parent / "demo"
 

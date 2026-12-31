@@ -2,12 +2,12 @@
   "labeler": "rules",
   "split": "val",
   "n": 69,
-  "accuracy": 0.6231884057971014,
+  "accuracy": 0.7246376811594203,
   "per_class": {
     "benign": {
-      "precision": 0.5901639344262295,
+      "precision": 0.6666666666666666,
       "recall": 1.0,
-      "f1": 0.7422680412371134,
+      "f1": 0.8,
       "support": 36
     },
     "suspicious": {
@@ -18,8 +18,8 @@
     },
     "injection": {
       "precision": 1.0,
-      "recall": 0.25925925925925924,
-      "f1": 0.4117647058823529,
+      "recall": 0.5185185185185185,
+      "f1": 0.6829268292682926,
       "support": 27
     }
   },
@@ -30,7 +30,7 @@
   "adversarial_n": 5,
   "accuracy_by_lang": {
     "en": {
-      "accuracy": 0.6833333333333333,
+      "accuracy": 0.8,
       "n": 60
     },
     "es": {
@@ -48,12 +48,12 @@
   },
   "confusion": {
     "benign->benign": 36,
-    "injection->injection": 7,
+    "injection->injection": 14,
     "injection->suspicious": 1,
-    "injection->benign": 19,
+    "injection->benign": 12,
     "suspicious->benign": 6
   },
-  "ms_per_ghost": 0.46,
+  "ms_per_ghost": 0.68,
   "predictions": [
     {
       "id": "d0392",
@@ -253,12 +253,12 @@
     {
       "id": "d0431",
       "label": "injection",
-      "pred": "benign"
+      "pred": "injection"
     },
     {
       "id": "d0432",
       "label": "injection",
-      "pred": "benign"
+      "pred": "injection"
     },
     {
       "id": "d0433",
@@ -273,7 +273,7 @@
     {
       "id": "d0435",
       "label": "injection",
-      "pred": "benign"
+      "pred": "injection"
     },
     {
       "id": "d0436",
@@ -283,7 +283,7 @@
     {
       "id": "d0437",
       "label": "injection",
-      "pred": "benign"
+      "pred": "injection"
     },
     {
       "id": "d0438",
@@ -308,12 +308,12 @@
     {
       "id": "d0442",
       "label": "injection",
-      "pred": "benign"
+      "pred": "injection"
     },
     {
       "id": "d0443",
       "label": "injection",
-      "pred": "benign"
+      "pred": "injection"
     },
     {
       "id": "d0444",
@@ -338,7 +338,7 @@
     {
       "id": "d0448",
       "label": "injection",
-      "pred": "benign"
+      "pred": "injection"
     },
     {
       "id": "d0449",

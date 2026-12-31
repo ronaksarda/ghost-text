@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Ghost Text Shield",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Removes hidden instructions from web pages before your AI assistant reads them.",
   "icons": {
     "16": "icon16.png",
@@ -29,6 +29,7 @@
       ],
       "js": [
         "gen.js",
+        "rules.js",
         "shield.js"
       ],
       "run_at": "document_idle",

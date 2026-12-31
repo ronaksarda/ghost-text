@@ -47,7 +47,25 @@ def test_bad_input_rejected(client, body):
     assert client.post("/scan", json=body).status_code == 400
 
 
-def test_rate_limit(client):
+def test_huge_or_unsized_body_refused_before_reading(client):
+    assert client.post("/scan", content=b"x" * 5_000_001).status_code == 413
+    assert client.post("/scan", content=iter([b"{}"])).status_code == 411  # chunked: no length to check
+
+
+def test_rate_limit_holds_when_requests_race():
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(_):
+        try:
+            return main.check_rate("racer") is None
+        except main.HTTPException:
+            return False
+    with ThreadPoolExecutor(20) as pool:
+        assert sum(pool.map(one, range(200))) == main.RATE
+
+
+def test_rate_limit(client, monkeypatch):
+    monkeypatch.setattr(main, "run_scan", lambda **_: {"verdict": "clean", "ghosts": []})  # ten real browsers can outlast the window
     for _ in range(10):
         assert client.post("/scan", json={"html": "<p>hi</p>"}).status_code == 200
     r = client.post("/scan", json={"html": "<p>hi</p>"})
@@ -58,7 +76,7 @@ def test_shield_download_points_at_this_server(client):
     import io
     import zipfile
     z = zipfile.ZipFile(io.BytesIO(client.get("/ghost-text-shield.zip").content))
-    assert {"ghost-text-shield/manifest.json", "ghost-text-shield/shield.js", "ghost-text-shield/gen.js"} <= set(z.namelist())
+    assert {"ghost-text-shield/manifest.json", "ghost-text-shield/rules.js", "ghost-text-shield/shield.js", "ghost-text-shield/gen.js"} <= set(z.namelist())
     assert "http://testserver" in z.read("ghost-text-shield/gen.js").decode()
     assert "localhost:8000" not in z.read("ghost-text-shield/manifest.json").decode()
 

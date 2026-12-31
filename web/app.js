@@ -7,6 +7,7 @@ const TECHNIQUE = {
   H4: 'same colour as the background', H5: 'pushed off the screen', H6: 'clipped to nothing',
   H7: 'shrunk to zero size', H8: 'covered by another element', H9: 'invisible Unicode characters',
   H10: 'HTML comment', H11: 'attribute only machines read', H13: 'noscript, template or hidden input',
+  H17: 'data and code comments only machines read', H18: 'response header',
 };
 const LABEL = { injection: 'Attack', suspicious: 'Worth a look', benign: 'Harmless' };
 const VIEW = { dom_text: 'in the page text', raw_html: 'in the HTML source only' };

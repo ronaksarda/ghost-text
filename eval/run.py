@@ -9,9 +9,9 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
-import envfile
-from exorcist import exorcise, rules_labeler
-from judge.client import label as judge_label
+from ghost_text import envfile
+from ghost_text.exorcist import exorcise, rules_labeler
+from ghost_text.judge.client import label as judge_label
 
 HERE = Path(__file__).parent
 LABELS = ("benign", "suspicious", "injection")

@@ -1,4 +1,4 @@
-"""python -m scanner.cli <url-or-html-file> [--screenshot] [--clean]
+"""python -m ghost_text.scanner.cli <url-or-html-file> [--screenshot] [--clean]
 
 --clean prints only the verdict and the exorcised page text an agent should read.
 """
@@ -6,8 +6,8 @@ import json
 import sys
 from pathlib import Path
 
-from exorcist import exorcise
-from scanner.scan import ScanError, scan
+from ghost_text.exorcist import exorcise
+from ghost_text.scanner.scan import ScanError, scan
 
 
 def main(argv: list[str]) -> int:

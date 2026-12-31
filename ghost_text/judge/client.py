@@ -4,16 +4,19 @@ JUDGE_REASONING (low|medium|high) for reasoning models.
 
 Raises on network failure, so exorcise() fails closed. Never returns a verdict: only a label.
 """
+import hashlib
 import json
 import os
 import time
 import urllib.error
 import urllib.request
 
-from judge.prompt import SYSTEM, parse, user_message
+from ghost_text.judge.prompt import MAX_WINDOWS, SEVERITY, SYSTEM, UNPARSED, parse, user_message, windows
 
 TIMEOUT = 10
 _probe = {"at": 0.0, "ok": False}
+_answers: dict[str, tuple[str, str]] = {}  # the same cookie banner sits on every page of a site: ask about it once
+MAX_ANSWERS = 20_000
 
 
 def configured() -> bool:
@@ -55,7 +58,29 @@ def chat(messages: list[dict], max_tokens: int = 400, timeout: float = TIMEOUT, 
     return text.split("</think>")[-1].strip()  # some servers inline the reasoning block
 
 
+def _ask(text: str, technique: list[str], context: str) -> tuple[str, str]:
+    message = user_message(text, technique, context)
+    key = hashlib.sha256(f"{os.environ['JUDGE_URL']}\0{os.environ['JUDGE_MODEL']}\0{message}".encode()).hexdigest()
+    if key not in _answers:
+        answer = parse(chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": message}]))
+        if answer[1] == UNPARSED:
+            return answer  # a garbled reply is not an answer worth keeping
+        while len(_answers) >= MAX_ANSWERS:
+            _answers.pop(next(iter(_answers)), None)
+        _answers[key] = answer
+    return _answers[key]
+
+
 def label(ghost: dict) -> tuple[str, str]:
-    messages = [{"role": "system", "content": SYSTEM},
-                {"role": "user", "content": user_message(ghost["text"], ghost["technique"], ghost.get("context", ""))}]
-    return parse(chat(messages))
+    """Long text is read in windows and the worst answer wins."""
+    parts = windows(ghost["text"])
+    worst = ("benign", "")
+    for part in parts[:MAX_WINDOWS]:
+        answer = _ask(part, ghost["technique"], ghost.get("context", ""))
+        if not worst[1] or SEVERITY.index(answer[0]) > SEVERITY.index(worst[0]):
+            worst = answer
+        if worst[0] == "injection":
+            return worst
+    if len(parts) > MAX_WINDOWS and worst[0] == "benign":
+        return "suspicious", "too long to read to the end"
+    return worst

@@ -21,12 +21,12 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-import envfile
+from ghost_text import envfile
 from api import auth
 from eval import victim
-from exorcist import SCHEMA, exorcise, rules_labeler
-from judge import client as judge_client
-from scanner.scan import MAX_HTML, ScanError, check_url, scan
+from ghost_text.exorcist import SCHEMA, exorcise, rules_labeler
+from ghost_text.judge import client as judge_client
+from ghost_text.scanner.scan import MAX_HTML, ScanError, check_url, scan
 
 envfile.load()
 ROOT = Path(__file__).parent.parent
@@ -40,6 +40,8 @@ hits: dict[str, deque] = defaultdict(deque)
 demo_results: dict[str, dict] = {}
 STATS = Path(os.environ.get("STATS_PATH") or ROOT / "data" / "stats.jsonl")
 stats_lock = threading.Lock()
+limits_lock = threading.Lock()  # requests run on many threads; counting must not race
+MAX_BODY = 5_000_000  # bytes, checked before the body is read into memory
 
 
 def record(kind: str, verdict: str | None, started: float, ghosts: list[dict] = ()) -> None:
@@ -134,6 +136,12 @@ app = FastAPI(title="Ghost Text", lifespan=lifespan, docs_url="/api/docs", redoc
 
 @app.middleware("http")
 async def revalidate(request: Request, call_next):
+    if request.method == "POST":
+        size = request.headers.get("content-length", "")
+        if not size.isdigit():
+            return JSONResponse({"detail": "Send a Content-Length header."}, 411)
+        if int(size) > MAX_BODY:
+            return JSONResponse({"detail": "That request is larger than 5 MB."}, 413)
     response = await call_next(request)
     response.headers.setdefault("Cache-Control", "no-cache")  # small site: always revalidate, so a deploy shows at once
     return response
@@ -146,17 +154,19 @@ def client_ip(request: Request) -> str:
 
 def check_rate(who: str, limit: int = RATE) -> None:
     now = time.monotonic()
-    if len(hits) > 10_000:  # forget visitors idle for a whole window, so the table can't grow forever
-        for k, v in list(hits.items()):
-            if not v or now - v[-1] > WINDOW:
-                hits.pop(k, None)
-    q = hits[who]
-    while q and now - q[0] > WINDOW:
-        q.popleft()
-    if len(q) >= limit:
+    with limits_lock:
+        if len(hits) > 10_000:  # forget visitors idle for a whole window, so the table can't grow forever
+            for k, v in list(hits.items()):
+                if not v or now - v[-1] > WINDOW:
+                    hits.pop(k, None)
+        q = hits[who]
+        while q and now - q[0] > WINDOW:
+            q.popleft()
+        if len(q) < limit:
+            q.append(now)
+            return
         retry = int(WINDOW - (now - q[0])) + 1
-        raise HTTPException(429, f"Too many scans. Try again in {retry} seconds.", headers={"Retry-After": str(retry)})
-    q.append(now)
+    raise HTTPException(429, f"Too many scans. Try again in {retry} seconds.", headers={"Retry-After": str(retry)})
 
 
 def limit(request: Request) -> None:
@@ -167,12 +177,13 @@ def limit(request: Request) -> None:
 
 def spend(kind: str, n: int = 1) -> None:
     day = time.strftime("%Y-%m-%d")
-    used = spent.setdefault(kind, [day, 0])
-    if used[0] != day:
-        used[:] = [day, 0]
-    if used[1] + n > DAILY[kind]:
-        raise HTTPException(429, "Today's free allowance for this feature is used up. Try again tomorrow.")
-    used[1] += n
+    with limits_lock:
+        used = spent.setdefault(kind, [day, 0])
+        if used[0] != day:
+            used[:] = [day, 0]
+        if used[1] + n > DAILY[kind]:
+            raise HTTPException(429, "Today's free allowance for this feature is used up. Try again tomorrow.")
+        used[1] += n
 
 
 def validate(body: ScanRequest) -> None:

@@ -122,7 +122,7 @@ Optionally, with Auth0 set up, agents calling at scale use an **Auth0** access t
 Or skip the server entirely, so pages never leave your machine:
 
 ```bash
-python -m scanner.cli https://example.com/product --clean
+python -m ghost_text.scanner.cli https://example.com/product --clean
 ```
 
 ## How it works

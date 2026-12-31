@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from rules.unicode import decode_tags, suspicious_invisibles
-from scanner.guard import is_public_url
-from scanner.scan import ScanError, scan
+from ghost_text.rules.unicode import decode_tags, suspicious_invisibles
+from ghost_text.scanner.guard import is_public_url
+from ghost_text.scanner.scan import ScanError, scan
 
 DEMO = Path(__file__).parent.parent / "demo"
 
