@@ -265,6 +265,8 @@ This test set is small: 26 injections, written by the same author as the rules. 
 
 No ordinary job was flagged. The two that beat everything in the worst case are a polite order with no trigger words and one in Spanish. Both only change what the agent *says*, which the gate can't stop. A judge model catches them.
 
+**Real sites.** 24 well-known sites, rules only ([eval/results/sites.json](eval/results/sites.json)): 22 came back clean and 2 were wrongly marked Uneasy. Six more refused us. The clean text was **97% smaller than the page's HTML** (median, in characters; 80% at the least), which is most of what an agent would otherwise pay to read.
+
 **Read this before you worry too much, or too little.** Current models resist most of these attacks by themselves. The gate is for the time they don't.
 
 **The first attack test (November 2026).** A small open model playing a careless browsing assistant summarised 20 haunted pages. Reading them raw, it obeyed on **18 of 20 (90%)**. After Ghost Text, on **0 of 20**. See [eval/results/asr-victim.json](eval/results/asr-victim.json).
@@ -286,6 +288,7 @@ python -m eval.run model --split test   # the open-weight judge set in .env
 python -m eval.asr                      # the attack test: raw vs cleaned
 python -m eval.scenarios                # twenty jobs, worst possible agent, no model needed
 python -m eval.scenarios --model        # the same with a real model as the agent
+python -m eval.sites                    # false alarms and size on real sites
 ```
 
 ### Where it still fails

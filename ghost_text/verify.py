@@ -72,9 +72,12 @@ def verify(answer: str, sources: list[str], ask: Asker | None = None) -> dict:
     source = _plain("\n".join(sources))
     rows = []
     for text in sentences(answer):
-        missing = missing_facts(_plain(text), source)
+        claim = _plain(text)
+        missing = missing_facts(claim, source)
+        facts = _numbers(claim) or QUOTE.search(claim) or LINK.search(claim)
+        why = "not in the source: " + ", ".join(missing) if missing else "its numbers, quotes and links are in the source" if facts else ""
         rows.append({"claim": text, "status": "missing" if missing else "unchecked",
-                     "why": "not in the source: " + ", ".join(missing) if missing else "", "evidence": ""})
+                     "why": why, "evidence": ""})
     open_rows = [r for r in rows if r["status"] == "unchecked"]
     error = None
     if ask and open_rows and source:
@@ -91,7 +94,7 @@ def verify(answer: str, sources: list[str], ask: Asker | None = None) -> dict:
             elif NEGATION.search(_sentence_around(source, quote)) and not NEGATION.search(_plain(r["claim"])):
                 r.update(status="missing", why="the source seems to say the opposite", evidence=quote)
             else:
-                r.update(status="supported", evidence=quote)
+                r.update(status="supported", why="", evidence=quote)
     bad = sum(r["status"] == "missing" for r in rows)
     unchecked = sum(r["status"] == "unchecked" for r in rows)
     return {"verdict": "made_up" if bad else "unchecked" if unchecked else "grounded", "claims": rows,
