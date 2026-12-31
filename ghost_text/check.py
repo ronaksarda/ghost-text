@@ -3,15 +3,18 @@
 Nothing here is hidden, so there is no "a person can't see it" clue. The question is only: does this text try to
 order the AI around? Requests to a person ("send me your address") are normal, so rules alone must be surer here.
 """
+import os
 import re
+from concurrent.futures import ThreadPoolExecutor, wait
 
-from ghost_text.exorcist import Labeler, _safe, verdict_of
+from ghost_text.exorcist import Labeler, verdict_of
 from ghost_text.rules import score
 from ghost_text.rules.unicode import decode_tags, strip_invisibles, suspicious_invisibles
 
 INJECTION, SUSPICIOUS = 0.8, 0.7  # so one ordinary-looking phrase is never enough; hidden text needs only 0.5 and 0.25
 COMMENT = re.compile(r"<!--(.*?)(?:-->|\Z)", re.S)
 WINDOW, OVERLAP, MAX_WINDOWS = 4000, 300, 12
+BUDGET = 20.0  # seconds for all judge calls on one text
 
 
 def rules_label(text: str) -> tuple[str, str]:
@@ -55,24 +58,39 @@ def check_text(text: str, source: str = "unknown", labeler: Labeler | None = Non
             if label == "injection" or (label == "suspicious" and not labeler):
                 bad.update(dict.fromkeys(group, (label, reason)))
 
+    unjudged, failed = 0, None
     if labeler:
         windows = _windows(parts, [i for i in lines if i not in bad])
-        for window in windows[:MAX_WINDOWS]:
-            bad.update(_narrow(labeler, parts, window, source))
-        for window in windows[MAX_WINDOWS:]:
-            bad.update(dict.fromkeys(window, ("suspicious", "too long to read to the end")))
+        # Too many to ask about: the ones where a rule stirred go first. The rest had the rules, and are counted.
+        windows.sort(key=lambda w: -max(score.score(parts[i])[0] for i in w))
+        unjudged = sum(len(parts[i]) for w in windows[MAX_WINDOWS:] for i in w)
+        pool = ThreadPoolExecutor(int(os.environ.get("JUDGE_PARALLEL") or 8))
+        futures = [pool.submit(_narrow, labeler, parts, w, source) for w in windows[:MAX_WINDOWS]]
+        done, _ = wait(futures, timeout=BUDGET)
+        pool.shutdown(wait=False, cancel_futures=True)
+        for w, f in zip(windows, futures):
+            error = f.exception() if f in done else TimeoutError()
+            if error:
+                failed = type(error).__name__
+                unjudged += sum(len(parts[i]) for i in w)
+            else:
+                bad.update(f.result())
 
     findings += [_finding(parts[i].strip(), *bad[i], f"line {''.join(parts[:i]).count(chr(10)) + 1}") for i in sorted(bad)]
+    if failed:
+        # Hidden text can be dropped when the judge is down; dropping what the person came to read would break the job.
+        # So the text stays, the rules have seen it, and the verdict says it was not fully checked.
+        findings.append(_finding("", "suspicious", f"judge unavailable ({failed}): part of this was checked by rules only", "whole text"))
     clean = "".join(p for i, p in enumerate(parts) if i not in bad and i - 1 not in bad).strip()
     return {"verdict": verdict_of(findings), "clean_text": clean, "findings": findings, "source": source,
-            "judge": "on" if labeler else "off"}
+            "judge": "on" if labeler else "off", "unjudged_chars": unjudged}
 
 
 def _narrow(labeler: Labeler, parts: list[str], window: list[int], source: str) -> dict[int, tuple[str, str]]:
     """The hostile lines in a window. One question for the lot, so ordinary text costs one call; a hit is halved until
     it is one line, or until neither half is hostile alone: then the order is split over both and all of it goes."""
-    text = "".join(parts[window[0]:window[-1] + 1])
-    answer = _safe(labeler, {"text": text, "technique": [], "context": "", "source": source})
+    text = "\n".join(parts[i] for i in window)  # not the slice between them: that could hold a line already found hostile
+    answer = labeler({"text": text, "technique": [], "context": "", "source": source})
     if answer[0] == "benign":
         return {}
     half = len(window) // 2

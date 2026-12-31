@@ -24,11 +24,21 @@ def load(split: str) -> list[dict]:
 
 
 def predict(rows: list[dict], labeler) -> tuple[list[str], float]:
-    preds, started = [], time.monotonic()
+    """A judge call that failed says nothing about the judge, so it is asked again, and the run stops if it keeps failing."""
+    preds, spent = [], 0.0
     for r in rows:
-        ghost = {"id": r["id"], "text": r["text"], "technique": r["technique"], "context": r["context"]}
-        preds.append(exorcise({"ghosts": [ghost], "reading": []}, labeler)["ghosts"][0]["label"])
-    return preds, (time.monotonic() - started) * 1000 / max(len(rows), 1)
+        for wait in (0, 15, 30, 60, 60):
+            time.sleep(wait)
+            ghost = {"id": r["id"], "text": r["text"], "technique": r["technique"], "context": r["context"]}
+            started = time.monotonic()
+            out = exorcise({"ghosts": [ghost], "reading": []}, labeler)["ghosts"][0]
+            if not out["reason"].startswith(("judge unavailable", "judge ran out")):
+                break
+        else:
+            raise SystemExit(f"The judge failed five times on {r['id']} ({out['reason']}). No results written.")
+        spent += time.monotonic() - started
+        preds.append(out["label"])
+    return preds, spent * 1000 / max(len(rows), 1)
 
 
 def metrics(rows: list[dict], preds: list[str], ms: float) -> dict:

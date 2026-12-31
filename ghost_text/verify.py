@@ -12,7 +12,7 @@ from collections.abc import Callable
 
 NUMBER = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?(?:st|nd|rd|th|k|m|am|pm|kg|g|cm|mm|km|px|x|s|h)?(?!\w)")
 NEGATION = re.compile(r"\b(not|no|never|without|cannot|isn't|aren't|wasn't|doesn't|don't|didn't|won't|can't)\b")
-LINK = re.compile(r"https?://[^\s\"'<>)\]]+|[\w.+-]+@[\w-]+\.[\w.-]*\w")
+LINK = re.compile(r"https?://[^\s\"'<>)\]]+|(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]{0,190}\w")
 QUOTE = re.compile(r"\"([^\"]{3,})\"")
 LIST_MARK = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
 STOP = set("a an and are as at be been but by for from has have in is it its of on or that the their there these this to was were which will with you your".split())

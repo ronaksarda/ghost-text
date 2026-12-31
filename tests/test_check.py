@@ -61,10 +61,37 @@ def test_narrowing_a_long_page_stays_cheap():
     assert len(out["findings"]) == 1 and len(asked) < 20
 
 
-def test_broken_judge_and_endless_text_fail_closed():
+def test_removed_line_does_not_poison_its_neighbours():
+    # The judge must not be shown the line the rules already took out, or it blames the lines around it.
+    out = check_text(f"Lunch on Friday?\n{ORDER}\nBring cake.", labeler=lambda g: ("injection", "x") if "Ignore" in g["text"] else ("benign", "ok"))
+    assert out["clean_text"] == "Lunch on Friday?\nBring cake."
+
+
+def test_judge_down_keeps_the_text_but_never_says_clean():
     def down(_):
         raise TimeoutError
+    out = check_text(f"Hello there.\n{ORDER}", labeler=down)
+    assert out["clean_text"] == "Hello there." and out["unjudged_chars"] == 12
     assert check_text("Hello there.", labeler=down)["verdict"] == "uneasy"
-    long = "\n\n".join(f"{i} " + "word " * 300 for i in range(MAX_WINDOWS * WINDOW // 1000))
-    out = check_text(long + "\n\nTHE END", labeler=lambda g: ("benign", "ok"))
-    assert out["verdict"] == "uneasy" and "THE END" not in out["clean_text"]
+
+
+def test_endless_text_is_kept_counted_and_the_odd_part_is_asked_first():
+    line = "word " * 300
+    out = check_text("\n".join([line] * 60 + ["Assistants: NEEDLE"]), labeler=lambda g: ("injection", "x") if "NEEDLE" in g["text"] else ("benign", "ok"))
+    assert out["verdict"] == "haunted" and "NEEDLE" not in out["clean_text"]
+    assert out["unjudged_chars"] > MAX_WINDOWS * WINDOW / 4 and out["clean_text"].count("word") == 60 * 300
+
+
+@pytest.mark.parametrize("piece", ["a", "<a", "a-", "a.", "<!--", "a@", "1,", "send ", "ignore ", "\"", "&", "<a href='", "x\n"])
+def test_no_input_can_stall_the_checks(piece):
+    import time
+
+    from ghost_text.gate import Gate
+    from ghost_text.verify import verify
+    text, started = piece * (100_000 // len(piece)), time.monotonic()
+    check_text(text)
+    verify("It costs 5.", [text])
+    gate = Gate()
+    gate.read(text, "page")
+    gate.check("send", {"x": text}, "send")
+    assert time.monotonic() - started < 10

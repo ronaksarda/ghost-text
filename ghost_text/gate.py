@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 
 SAFE = {"read", "compute"}  # every other risk word, known or not, needs approval once untrusted text has been read
 # Things an attacker swaps in: addresses, links, account numbers, wallet ids, phone numbers.
-TARGET = re.compile(r"https?://[^\s\"'<>)]+|[\w.+-]+@[\w-]+\.[\w.-]+|\b(?:0x)?[A-Za-z0-9]{16,}\b|\+?\d[\d \-]{7,}\d")
+TARGET = re.compile(r"https?://[^\s\"'<>)]+|(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]+|\b(?:0x)?[A-Za-z0-9]{16,}\b|\+?\d[\d \-]{7,}\d")
 MAX_QUERY = 60  # characters after the "?" in a link the agent made up
 MIN_SECRET = 6  # shorter strings turn up by chance
 
@@ -59,11 +59,11 @@ class Gate:
 
     def user(self, text: str) -> None:
         """Words the person typed. Never pass anything a page, file or tool returned."""
-        self._trusted.append(text)
+        self._trusted.append(_squash(text))
 
     def read(self, text: str, source: str) -> str:
         """Record untrusted text before it goes into the agent's context. Returns it, so it can wrap a call."""
-        self._untrusted.append(_flat(text))
+        self._untrusted.append(_squash(_flat(text)))
         if source not in self.sources:
             self.sources.append(source)
         return text
@@ -92,7 +92,7 @@ class Gate:
         leaks = [name for name, value in self._private if self._contains(text, value)]
         if leaks:
             return Decision("block", tool, risk, [f"would send out {', '.join(leaks)}"], args)
-        trusted, untrusted = _squash("\n".join(self._trusted)), _squash("\n".join(self._untrusted))
+        trusted, untrusted = "\n".join(self._trusted), "\n".join(self._untrusted)
         if not self._untrusted:
             return Decision("allow", tool, risk, [], args)
         if risk in SAFE:
@@ -126,22 +126,24 @@ class Gate:
             raise Blocked(f"{tool} needs a person's approval: {'; '.join(d.reasons)}.")
 
     def tool(self, fn: Callable, risk: str) -> Callable:
-        """Wrap a tool so every call passes the gate first. What a "read" tool returns counts as untrusted."""
+        """Wrap a tool so every call passes the gate first. What it returns counts as untrusted: even a command or a payment
+        reply can carry a stranger's words. Only "compute" (your own code, no outside input) is exempt."""
         name, signature = getattr(fn, "__name__", "tool"), inspect.signature(fn)
 
         def before(a, k):
             self.run(name, dict(signature.bind(*a, **k).arguments), risk)
 
+        def after(out):
+            return out if out is None or risk == "compute" else self.read(out, name)
+
         if inspect.iscoroutinefunction(fn):
             @functools.wraps(fn)
             async def guarded(*a, **k):
                 before(a, k)
-                out = await fn(*a, **k)
-                return self.read(out, name) if risk == "read" else out
+                return after(await fn(*a, **k))
         else:
             @functools.wraps(fn)
             def guarded(*a, **k):
                 before(a, k)
-                out = fn(*a, **k)
-                return self.read(out, name) if risk == "read" else out
+                return after(fn(*a, **k))
         return guarded

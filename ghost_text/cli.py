@@ -53,7 +53,8 @@ def _repo(a) -> int:
         print(json.dumps(out, indent=2, ensure_ascii=False))
     else:
         for f in out["findings"]:
-            print(f"{f['file']}:{f['line']}: [{f['label']}] {f['reason']}: {f['text'][:160]!r}")
+            name = "".join(c if c.isprintable() else "?" for c in f["file"])  # a file name must not start a new log line
+            print(f"- {name}:{f['line']}: [{f['label']}] {f['reason']}: {f['text'][:160]!r}")
         for name in out["too_big"]:
             print(f"{name}: not checked, too big")
         print(f"{len(out['findings'])} hidden instructions in {out['files']} files")

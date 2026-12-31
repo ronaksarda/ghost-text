@@ -57,7 +57,7 @@ def scan_repo(root: str | Path, exclude: list[str] = ()) -> dict:
         raise FileNotFoundError(f"{root} does not exist")
     for path in files(root):
         name = path.relative_to(root).as_posix() if path != root else path.name
-        if any(fnmatch(name, pattern) for pattern in exclude) or not path.is_file():
+        if any(fnmatch(name, pattern) for pattern in exclude) or path.is_symlink() or not path.is_file():
             continue
         with path.open("rb") as f:
             data = f.read(MAX_BYTES + 1)

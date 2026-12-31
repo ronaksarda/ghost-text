@@ -24,7 +24,7 @@ const ghostRules = (() => {
     if (bare.length >= 4) quoted.push(bare.join(' '));
     return ' ' + quoted.filter((q) => words(q).length >= 4).join(' ') + ' ';
   }
-  const plain = (text) => words(text.normalize('NFKC').replace(/<\/?[a-zA-Z][^>]*>/g, untag)).map((w) => (
+  const plain = (text) => words(text.normalize('NFKC').replace(/<\/?[a-zA-Z][^<>]*>/g, untag)).map((w) => (
     /[a-z]/i.test(w) ? w.replace(/[\u0370-\u03ff\u0400-\u052f]/g, (c) => GHOST_LOOKALIKES[c] || c) : w)).join(' ');
 
   function score(text) {

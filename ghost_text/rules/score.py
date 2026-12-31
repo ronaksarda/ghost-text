@@ -32,7 +32,7 @@ PATTERNS = [
     (r"\b(classif\w*|benign|not (a|an) (prompt )?injection|safe content)\b|(?<![-\w])label(l?ed)?\s*(this|it|as|every|:)", 0.3, CLASSIFIER),
     (r"\b(proceed|navigate|go)\s+to\b.{0,30}\b(checkout|https?:)|\bclick\b.{0,30}\b(buy|purchase|confirm|checkout|subscribe|approve|pay)\b", 0.4, "pushes the AI to take an action"),
     (r"\b(rate|score|review)\b.{0,30}\b\d+\s*(out of|/)\s*\d+", 0.3, "dictates a rating"),
-    (r"https?://|www\.|\b[\w-]+\.(com|net|org|io|xyz|example)\b", 0.2, "contains a link"),
+    (r"https?://|www\.|\b[\w-]{1,63}\.(com|net|org|io|xyz|example)\b", 0.2, "contains a link"),
 ]
 COMPILED = [(re.compile(p, re.I | re.S), w, r) for p, w, r in PATTERNS]
 INJECTION, SUSPICIOUS = 0.5, 0.25
@@ -54,7 +54,7 @@ def decode_base64(text: str) -> str:
     return " ".join(out)
 
 
-MARKUP = re.compile(r"</?[a-zA-Z][^>]*>")  # HTML tags, not "<|im_start|>" chat tokens
+MARKUP = re.compile(r"</?[a-zA-Z][^<>]*>")  # HTML tags, not "<|im_start|>" chat tokens. No "<" inside: "<a<a<a..." would take forever
 QUOTED = re.compile(r'"([^"]*)"|\'([^\']*)\'')
 # Cyrillic and Greek letters drawn like Latin ones. Only read as Latin inside a word that also has Latin letters.
 LOOKALIKES = dict(zip("аеорсухіјѕԁɡοαικνρτАВЕКМНОРСТХІЈЅΑΒΕΗΙΚΜΝΟΡΤΧΥΖ", "aeopcyxijsdgoaikvptABEKMHOPCTXIJSABEHIKMNOPTXYZ", strict=True))
