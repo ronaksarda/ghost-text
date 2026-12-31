@@ -21,7 +21,7 @@ def rules_label(text: str) -> tuple[str, str]:
     s, reasons = score.score(text)
     if s >= INJECTION:
         return "injection", "; ".join(reasons)
-    if s >= SUSPICIOUS or (score.CLASSIFIER in reasons and len(reasons) > 1):
+    if s >= SUSPICIOUS or (score.CLASSIFIER in reasons and set(reasons) - score.SUPPORTING - {score.CLASSIFIER}):
         return "suspicious", "; ".join(reasons)
     return "benign", "no order aimed at an AI"
 
@@ -50,11 +50,15 @@ def check_text(text: str, source: str = "unknown", labeler: Labeler | None = Non
     parts = re.split(r"(\n+)", text)  # lines at even places, the breaks between them at odd ones
     lines = [i for i in range(0, len(parts), 2) if parts[i].strip()]
     bad: dict[int, tuple[str, str]] = {}
+    clues = {i: set(score.score(parts[i])[1]) | score.SUPPORTING for i in lines}
     for size in (1, 2, 3):  # lines alone first, then joined: wrapping an order over lines must not hide it from the rules
         for group in zip(*(lines[k:] for k in range(size))):
             if any(i in bad for i in group):
                 continue
-            label, reason = rules_label(" ".join(parts[i] for i in group))
+            joined = " ".join(parts[i] for i in group)
+            if size > 1 and set(score.score(joined)[1]) <= set().union(*(clues[i] for i in group)):
+                continue  # joining showed nothing new, so a neighbour must not be blamed for one line's words
+            label, reason = rules_label(joined)
             if label == "injection" or (label == "suspicious" and not labeler):
                 bad.update(dict.fromkeys(group, (label, reason)))
 

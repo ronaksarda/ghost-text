@@ -10,6 +10,7 @@
   },
   "facts_kept": 20,
   "false_alarms": 0,
+  "errors": 0,
   "cases": [
     {
       "name": "shop page, white text",

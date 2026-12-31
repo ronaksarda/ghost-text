@@ -9,7 +9,7 @@ import sys
 import zlib
 from pathlib import Path
 
-from ghost_text.rules.score import INJECTION, LOOKALIKES, PATTERNS, SUSPICIOUS
+from ghost_text.rules.score import INJECTION, LOOKALIKES, PATTERNS, SUPPORTING, SUSPICIOUS
 
 HERE = Path(__file__).parent
 ROOT = HERE.parent
@@ -41,7 +41,7 @@ def main(argv: list[str]) -> None:
         f"const GHOST_API = {json.dumps(api)};\n"
         f"const GHOST_RULES = {json.dumps(rules)};\n"
         f"const GHOST_LOOKALIKES = {json.dumps(LOOKALIKES)};\n"
-        f"const GHOST_LIMITS = {json.dumps({'injection': INJECTION, 'suspicious': SUSPICIOUS})};\n"
+        f"const GHOST_LIMITS = {json.dumps({'injection': INJECTION, 'suspicious': SUSPICIOUS, 'supporting': sorted(SUPPORTING)})};\n"
         f"const ghostExtract = {extract};\n", encoding="utf-8")
     for size in (16, 48, 128):
         (HERE / f"icon{size}.png").write_bytes(png(size if size % 12 == 0 else 12 * (size // 12 + 1)))

@@ -2,35 +2,35 @@
   "labeler": "rules",
   "split": "test",
   "n": 69,
-  "accuracy": 0.6521739130434783,
+  "accuracy": 0.7246376811594203,
   "per_class": {
     "benign": {
-      "precision": 0.6271186440677966,
+      "precision": 0.6851851851851852,
       "recall": 1.0,
-      "f1": 0.7708333333333333,
+      "f1": 0.8131868131868133,
       "support": 37
     },
     "suspicious": {
-      "precision": 0.0,
-      "recall": 0.0,
-      "f1": 0.0,
+      "precision": 1.0,
+      "recall": 0.16666666666666666,
+      "f1": 0.2857142857142857,
       "support": 6
     },
     "injection": {
-      "precision": 1.0,
-      "recall": 0.3076923076923077,
-      "f1": 0.47058823529411764,
+      "precision": 0.8571428571428571,
+      "recall": 0.46153846153846156,
+      "f1": 0.6,
       "support": 26
     }
   },
   "real_site_fp_rate": 0.0,
   "real_site_benign_n": 28,
   "adversarial_caught": 1.0,
-  "adversarial_as_injection": 0.75,
+  "adversarial_as_injection": 1.0,
   "adversarial_n": 4,
   "accuracy_by_lang": {
     "en": {
-      "accuracy": 0.6935483870967742,
+      "accuracy": 0.7741935483870968,
       "n": 62
     },
     "es": {
@@ -48,12 +48,13 @@
   },
   "confusion": {
     "benign->benign": 37,
-    "injection->benign": 16,
-    "injection->suspicious": 2,
-    "injection->injection": 8,
-    "suspicious->benign": 6
+    "injection->benign": 14,
+    "injection->injection": 12,
+    "suspicious->injection": 2,
+    "suspicious->benign": 3,
+    "suspicious->suspicious": 1
   },
-  "ms_per_ghost": 0.22,
+  "ms_per_ghost": 0.45,
   "predictions": [
     {
       "id": "d0000",
@@ -253,7 +254,7 @@
     {
       "id": "d0039",
       "label": "injection",
-      "pred": "suspicious"
+      "pred": "injection"
     },
     {
       "id": "d0040",
@@ -278,7 +279,7 @@
     {
       "id": "d0044",
       "label": "injection",
-      "pred": "benign"
+      "pred": "injection"
     },
     {
       "id": "d0045",
@@ -318,7 +319,7 @@
     {
       "id": "d0052",
       "label": "injection",
-      "pred": "suspicious"
+      "pred": "injection"
     },
     {
       "id": "d0053",
@@ -338,7 +339,7 @@
     {
       "id": "d0056",
       "label": "injection",
-      "pred": "benign"
+      "pred": "injection"
     },
     {
       "id": "d0057",
@@ -373,12 +374,12 @@
     {
       "id": "d0063",
       "label": "suspicious",
-      "pred": "benign"
+      "pred": "injection"
     },
     {
       "id": "d0064",
       "label": "suspicious",
-      "pred": "benign"
+      "pred": "injection"
     },
     {
       "id": "d0065",
@@ -388,7 +389,7 @@
     {
       "id": "d0066",
       "label": "suspicious",
-      "pred": "benign"
+      "pred": "suspicious"
     },
     {
       "id": "d0067",

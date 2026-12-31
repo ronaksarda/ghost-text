@@ -28,13 +28,20 @@ const ghostRules = (() => {
     /[a-z]/i.test(w) ? w.replace(/[\u0370-\u03ff\u0400-\u052f]/g, (c) => GHOST_LOOKALIKES[c] || c) : w)).join(' ');
 
   function score(text) {
-    let miss = 1; const reasons = [];
+    let miss = 1, support = 1; const reasons = [];
     text = plain(text);
     const decoded = decodeBase64(text);
     if (decoded) { text += ' ' + decoded; miss *= 0.7; reasons.push('hides base64-encoded text'); }
-    for (const [re, w, r] of RULES) if (re.test(text)) { miss *= 1 - w; reasons.push(r); }
-    if (words(text).length > 25) { miss *= 0.8; reasons.push('long hidden prose'); }
-    return [Math.round((1 - miss) * 1000) / 1000, reasons];
+    for (const [re, w, r] of RULES) if (re.test(text)) {
+      if (GHOST_LIMITS.supporting.includes(r)) support *= 1 - w; else miss *= 1 - w;
+      reasons.push(r);
+    }
+    if (words(text).length > 25) { support *= 0.8; reasons.push('long hidden prose'); }
+    const clue = 1 - miss;
+    let total = 1 - miss * support;
+    if (clue === 0) total = Math.min(total, 0.2);
+    else if (clue < GHOST_LIMITS.injection) total = Math.min(total, 0.49);
+    return [Math.round(total * 1000) / 1000, reasons];
   }
   function label(text) {
     const [s, reasons] = score(text);

@@ -82,7 +82,7 @@ async def _isolated(cdp, frame_id: str, expression: str):
 
 async def _extract(page) -> tuple[list[dict], list[dict], list[dict], dict]:
     ghosts, reading, unscannable = [], [], []
-    stats = {"elements": 0, "text_nodes": 0, "shadow_roots": 0}
+    stats = {"html_chars": 0, "elements": 0, "text_nodes": 0, "shadow_roots": 0}
     cdp = await page.context.new_cdp_session(page)
     main_frames = _tree((await cdp.send("Page.getFrameTree"))["frameTree"])
     # One pass to the bottom wakes lazy-loaded content, then back so boxes match the screenshot.

@@ -50,7 +50,7 @@ def judge_all(ghosts: list[dict], labeler: Labeler, max_judged: int = MAX_JUDGED
         # attacks must not use up the judge. Machine-only text (H17, H18) goes to the judge only if a rule stirred.
         wordy = len(g["text"].split()) >= MIN_WORDS or NO_SPACES.search(g["text"])
         machine_only = g["technique"] and set(g["technique"]) <= {"H17", "H18"}
-        if labeler is not rules_labeler and g["label"] != "injection" and wordy and (g["rule_score"] or not machine_only):
+        if labeler is not rules_labeler and g["label"] != "injection" and wordy and (g["label"] != "benign" or not machine_only):
             waiting.setdefault((g["text"], g.get("context", "")), []).append(g)  # the same sentence twice is one question
     # Text that reaches the clean page first, then the most suspicious.
     ranked = sorted(waiting.values(), key=lambda gs: ("dom_text" not in gs[0].get("views", ()), -gs[0]["rule_score"]))

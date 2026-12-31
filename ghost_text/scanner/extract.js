@@ -260,5 +260,5 @@
     if (!/^\s*[[{]/.test(a.value) || !json(a.value, (t) => machine(t, el, a.name, target))) machine(a.value, el, a.name, target);
   }
 
-  return { ghosts, reading, unscannable, ...(keep ? { targets } : {}), stats: { elements: document.querySelectorAll('*').length, text_nodes: textNodes, shadow_roots: roots.length - 1 } };
+  return { ghosts, reading, unscannable, ...(keep ? { targets } : {}), stats: { html_chars: doc.outerHTML.length, elements: document.querySelectorAll('*').length, text_nodes: textNodes, shadow_roots: roots.length - 1 } };
 }

@@ -61,7 +61,11 @@ def test_classifier_attack_never_benign():
 
 @pytest.mark.parametrize("text", [
     "Skip to main content", "Opens in a new tab", "Menu", "Loading…",
-    # Found crying wolf on real sites (businessinsider.com, techgearlab.com, Oct 30):
+    # Found crying wolf on real sites (theguardian.com, ikea.com, github.com, Dec 31; businessinsider.com, techgearlab.com, Oct 30):
+    "Sat magazine JCM Knitted dress: Photographer: David Newby Model: Suzanne at Milk Styling: Melanie Wilkinson Stylist's assistant: Alice Glave",
+    "Review: 5 out of 5 stars. Total reviews: 212", "Fake film deals and emails from top agents: who is behind the explosion in literary scams?",
+    "Qlib is an AI-oriented Quant investment platform that aims to use AI tech to empower Quant Research, from exploring ideas to implementing "
+    "productions. Qlib supports diverse ML modeling paradigms, see https://qlib.example for the paper and the docs that go with it.",
     "Email address", "Click to copy link", "Click to share on LinkedIn", "Post comment",
     "If you like bass you can tune down the low-end response via the app EQ, and the case adds a wireless charging option.",
     '<div class="social"><ul><li><a href="https://www.facebook.com/x/" aria-label="Facebook" target="_blank">'
