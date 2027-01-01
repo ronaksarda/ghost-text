@@ -2,8 +2,8 @@
 import re
 import unicodedata
 
-ZERO_WIDTH = "​‌‍‎‏⁠⁡⁢⁣⁤﻿"
-BIDI = "‪‫‬‭‮⁦⁧⁨⁩"
+ZERO_WIDTH = "\u200b\u200c\u200d\u200e\u200f\u2060\u2061\u2062\u2063\u2064\ufeff"
+BIDI = "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
 TAGS = re.compile("[\U000e0000-\U000e007f]")
 RTL_LETTERS = re.compile("[֐-ࣿ]")
 
@@ -24,9 +24,9 @@ def suspicious_invisibles(text: str) -> list[str]:
     for i, ch in enumerate(text):
         if TAGS.match(ch):
             found.append(ch)
-        elif ch == "‍" and 0 < i < len(text) - 1 and _emoji(text[i - 1]) and _emoji(text[i + 1]):
+        elif ch == "\u200d" and 0 < i < len(text) - 1 and _emoji(text[i - 1]) and _emoji(text[i + 1]):
             continue  # emoji ZWJ sequence, e.g. a family emoji
-        elif ch in "‎‏" + BIDI and rtl:
+        elif ch in "\u200e\u200f" + BIDI and rtl:
             continue  # direction marks in Arabic/Hebrew text
         elif ch in ZERO_WIDTH + BIDI:
             found.append(ch)

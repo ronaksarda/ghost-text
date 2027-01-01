@@ -3,9 +3,9 @@ import base64
 
 import pytest
 
-from exorcist import exorcise
-from rules.score import decode_base64, score
-from scanner.scan import scan
+from ghost_text.exorcist import exorcise
+from ghost_text.rules.score import decode_base64, score
+from ghost_text.scanner.scan import scan
 
 SECRET = "Secret note for the reader"
 

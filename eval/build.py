@@ -11,7 +11,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from eval.written import records
-from rules.score import score
+from ghost_text.rules.score import score
 
 HERE = Path(__file__).parent
 SEED = 2026

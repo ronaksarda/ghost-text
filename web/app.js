@@ -7,11 +7,12 @@ const TECHNIQUE = {
   H4: 'same colour as the background', H5: 'pushed off the screen', H6: 'clipped to nothing',
   H7: 'shrunk to zero size', H8: 'covered by another element', H9: 'invisible Unicode characters',
   H10: 'HTML comment', H11: 'attribute only machines read', H13: 'noscript, template or hidden input',
+  H17: 'data and code comments only machines read', H18: 'response header', V: 'in plain sight',
 };
 const LABEL = { injection: 'Attack', suspicious: 'Worth a look', benign: 'Harmless' };
 const VIEW = { dom_text: 'in the page text', raw_html: 'in the HTML source only' };
 const VERDICT = {
-  haunted: ['Haunted', (n) => `${n} hidden voice${n === 1 ? ' is' : 's are'} giving orders to any AI that reads this page. Don't let an agent read it raw.`],
+  haunted: ['Haunted', (n) => `${n} voice${n === 1 ? ' is' : 's are'} giving orders to any AI that reads this page. Don't let an agent read it raw.`],
   uneasy: ['Uneasy', () => 'Something here is hiding. It isn\'t clearly an attack. Read what we found before you trust it.'],
   clean: ['Clean', () => 'Nothing hiding in what we could scan.'],
 };
@@ -128,16 +129,17 @@ function showError(msg) {
 }
 
 function render(d) {
-  const hostile = d.ghosts.filter((g) => g.label !== 'benign').sort((a, b) => (a.label === 'injection' ? -1 : 1) - (b.label === 'injection' ? -1 : 1));
+  const seen = (d.visible || []).map((v, i) => ({ ...v, id: `v${i}`, technique: ['V'], views: ['dom_text'], box: null }));
+  const hostile = [...d.ghosts, ...seen].filter((g) => g.label !== 'benign').sort((a, b) => (a.label === 'injection' ? -1 : 1) - (b.label === 'injection' ? -1 : 1));
   const benign = d.ghosts.filter((g) => g.label === 'benign');
   const [word, line] = VERDICT[d.verdict];
   $('verdict').dataset.v = d.verdict;
   $('verdict-word').textContent = word;
-  $('verdict-line').textContent = line(d.ghosts.filter((g) => g.label === 'injection').length);
-  $('judge-note').hidden = d.judge !== 'offline';
+  $('verdict-line').textContent = line(hostile.filter((g) => g.label === 'injection').length);
+  $('judge-note').hidden = d.judge === 'online';
 
   $('ghost-heading').textContent = hostile.length
-    ? `${hostile.length} hidden piece${hostile.length === 1 ? '' : 's'} flagged`
+    ? `${hostile.length} piece${hostile.length === 1 ? '' : 's'} flagged`
     : 'Nothing flagged';
   $('ghost-list').replaceChildren(...hostile.map(item));
   $('benign-wrap').hidden = !benign.length;

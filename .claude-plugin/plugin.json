@@ -1,0 +1,24 @@
+{
+  "name": "ghost-text",
+  "version": "0.2.0",
+  "description": "Takes orders aimed at the AI out of web pages, issues and tool results before Claude reads them, and asks you before risky actions afterwards.",
+  "author": {
+    "name": "ronaksarda"
+  },
+  "homepage": "https://github.com/ronaksarda/ghost-text",
+  "repository": "https://github.com/ronaksarda/ghost-text",
+  "license": "MIT",
+  "keywords": [
+    "security",
+    "prompt-injection",
+    "hooks"
+  ],
+  "userConfig": {
+    "trusted": {
+      "type": "string",
+      "title": "Trusted sources",
+      "description": "Sites and connected services to leave alone, separated by commas. For example: docs.mycompany.com, my-internal-server",
+      "default": ""
+    }
+  }
+}

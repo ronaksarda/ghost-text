@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ghost-text"
+version = "0.2.0"
+description = "Checks what an AI agent reads, limits what it can do afterwards, and checks what it says."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["playwright>=1.60"]
+
+[project.optional-dependencies]
+mcp = ["mcp>=2.4,<3"]
+local = ["onnxruntime>=1.20", "tokenizers>=0.22.2,<1", "numpy"]
+
+[project.scripts]
+ghost-text = "ghost_text.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/ronaksarda/ghost-text"
+
+[tool.setuptools]
+packages = ["ghost_text", "ghost_text.scanner", "ghost_text.rules", "ghost_text.judge"]
+
+[tool.setuptools.package-data]
+"ghost_text.scanner" = ["extract.js"]
+"ghost_text.rules" = ["words.tsv.gz"]

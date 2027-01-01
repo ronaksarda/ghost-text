@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 
-def load(path: Path = Path(__file__).parent / ".env") -> None:
+def load(path: Path = Path(".env")) -> None:
     if not path.exists():
         return
     for line in path.read_text(encoding="utf-8-sig").splitlines():

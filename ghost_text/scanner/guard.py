@@ -1,4 +1,5 @@
 """SSRF guard: the browser may only talk to public internet hosts."""
+import asyncio
 import ipaddress
 import socket
 from urllib.parse import urlsplit
@@ -18,9 +19,9 @@ def is_public_url(url: str) -> bool:
     return all(ipaddress.ip_address(info[4][0].split("%")[0]).is_global for info in infos)
 
 
-def route_guard(route):
+async def route_guard(route):
     """Playwright route handler, applied to every request the page makes (redirects and subresources included)."""
-    if is_public_url(route.request.url):
-        route.continue_()
+    if await asyncio.to_thread(is_public_url, route.request.url):  # DNS lookups block
+        await route.continue_()
     else:
-        route.abort("blockedbyclient")
+        await route.abort("blockedbyclient")

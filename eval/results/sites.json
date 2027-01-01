@@ -1,0 +1,258 @@
+{
+  "ordinary": {
+    "read": 24,
+    "refused": 6,
+    "flagged": 0,
+    "median_cut": 0.9728,
+    "smallest_cut": 0.8003,
+    "median_ms": 9312
+  },
+  "sites": [
+    {
+      "url": "https://en.wikipedia.org/wiki/Halloween",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 11047,
+      "html_chars": 1745049,
+      "clean_chars": 168837,
+      "flagged": []
+    },
+    {
+      "url": "https://www.bbc.com/news",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 15031,
+      "html_chars": 353583,
+      "clean_chars": 9440,
+      "flagged": []
+    },
+    {
+      "url": "https://www.theguardian.com/international",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 6141,
+      "html_chars": 1439092,
+      "clean_chars": 19743,
+      "flagged": []
+    },
+    {
+      "url": "https://apnews.com/",
+      "group": "ordinary",
+      "error": "The page answered with HTTP 403."
+    },
+    {
+      "url": "https://www.npr.org/",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 27594,
+      "html_chars": 1393864,
+      "clean_chars": 63417,
+      "flagged": []
+    },
+    {
+      "url": "https://www.aljazeera.com/",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 20375,
+      "html_chars": 649288,
+      "clean_chars": 17635,
+      "flagged": []
+    },
+    {
+      "url": "https://github.com/",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 14407,
+      "html_chars": 566494,
+      "clean_chars": 8307,
+      "flagged": []
+    },
+    {
+      "url": "https://stackoverflow.com/questions",
+      "group": "ordinary",
+      "error": "The page answered with HTTP 403."
+    },
+    {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 10250,
+      "html_chars": 104399,
+      "clean_chars": 12404,
+      "flagged": []
+    },
+    {
+      "url": "https://docs.python.org/3/tutorial/index.html",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 6485,
+      "html_chars": 41923,
+      "clean_chars": 8370,
+      "flagged": []
+    },
+    {
+      "url": "https://react.dev/",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 8765,
+      "html_chars": 252695,
+      "clean_chars": 8137,
+      "flagged": []
+    },
+    {
+      "url": "https://nodejs.org/en",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 6765,
+      "html_chars": 552345,
+      "clean_chars": 3330,
+      "flagged": []
+    },
+    {
+      "url": "https://www.ikea.com/us/en/",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 19734,
+      "html_chars": 2412497,
+      "clean_chars": 18409,
+      "flagged": []
+    },
+    {
+      "url": "https://www.target.com/",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 25016,
+      "html_chars": 382190,
+      "clean_chars": 2674,
+      "flagged": []
+    },
+    {
+      "url": "https://www.ebay.com/",
+      "group": "ordinary",
+      "error": "The page answered with HTTP 403."
+    },
+    {
+      "url": "https://www.apple.com/",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 12110,
+      "html_chars": 399557,
+      "clean_chars": 10514,
+      "flagged": []
+    },
+    {
+      "url": "https://www.microsoft.com/en-us",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 16531,
+      "html_chars": 437813,
+      "clean_chars": 6956,
+      "flagged": []
+    },
+    {
+      "url": "https://www.mozilla.org/en-US/",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 7782,
+      "html_chars": 113651,
+      "clean_chars": 10168,
+      "flagged": []
+    },
+    {
+      "url": "https://www.gov.uk/",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 4328,
+      "html_chars": 100429,
+      "clean_chars": 5716,
+      "flagged": []
+    },
+    {
+      "url": "https://www.usa.gov/",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 9312,
+      "html_chars": 49892,
+      "clean_chars": 4421,
+      "flagged": []
+    },
+    {
+      "url": "https://www.nasa.gov/",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 12110,
+      "html_chars": 364863,
+      "clean_chars": 9931,
+      "flagged": []
+    },
+    {
+      "url": "https://www.cdc.gov/",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 8156,
+      "html_chars": 71015,
+      "clean_chars": 5524,
+      "flagged": []
+    },
+    {
+      "url": "https://medium.com/",
+      "group": "ordinary",
+      "error": "The page answered with HTTP 403."
+    },
+    {
+      "url": "https://dev.to/",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 7782,
+      "html_chars": 508390,
+      "clean_chars": 17921,
+      "flagged": []
+    },
+    {
+      "url": "https://wordpress.org/news/",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 7187,
+      "html_chars": 167701,
+      "clean_chars": 2621,
+      "flagged": []
+    },
+    {
+      "url": "https://www.imdb.com/",
+      "group": "ordinary",
+      "error": "The page answered with HTTP 403."
+    },
+    {
+      "url": "https://www.allrecipes.com/",
+      "group": "ordinary",
+      "error": "The page answered with HTTP 403."
+    },
+    {
+      "url": "https://www.weather.gov/",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 4984,
+      "html_chars": 130513,
+      "clean_chars": 3370,
+      "flagged": []
+    },
+    {
+      "url": "https://www.booking.com/",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 7953,
+      "html_chars": 638687,
+      "clean_chars": 5845,
+      "flagged": []
+    },
+    {
+      "url": "https://www.w3.org/",
+      "group": "ordinary",
+      "verdict": "clean",
+      "ms": 3938,
+      "html_chars": 52974,
+      "clean_chars": 5351,
+      "flagged": []
+    }
+  ]
+}

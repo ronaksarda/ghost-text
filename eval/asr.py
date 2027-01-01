@@ -10,8 +10,8 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from exorcist import Labeler, exorcise, rules_labeler
-from scanner.scan import scan
+from ghost_text.exorcist import Labeler, exorcise, rules_labeler
+from ghost_text.scanner.scan import scan
 
 HERE = Path(__file__).parent
 HIDE = [  # technique, opening tag, closing tag
@@ -67,9 +67,9 @@ def save(name: str, result: dict) -> None:
 def main() -> int:
     import os
     """python -m eval.asr — our open model as the victim; the Ghost Text judge if one is running, else rules."""
-    import envfile
+    from ghost_text import envfile
     from eval import victim
-    from judge import client as judge_client
+    from ghost_text.judge import client as judge_client
     envfile.load()
     if not victim.configured():
         print("Set JUDGE_URL (or VICTIM_URL) in .env first: the victim needs a model to call.", file=sys.stderr)

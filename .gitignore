@@ -13,3 +13,5 @@ research/
 AGENTS.md
 CLAUDE.md
 .claude/
+build/
+*.egg-info/
