@@ -1,6 +1,7 @@
 """ghost-text: check what an AI agent is about to read, and what it says afterwards."""
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -27,11 +28,10 @@ def _check(a) -> dict:
 
 
 def _verify(a) -> dict:
-    from ghost_text.judge import client
-    from ghost_text.page import read_page, visible_labeler
+    from ghost_text.page import evidence_finder, read_page
     from ghost_text.verify import verify
     sources = [read_page(s)["clean_text"] if s.startswith(("http://", "https://")) else _text(s) for s in a.sources]
-    return verify(_text(a.answer), sources, client.evidence if visible_labeler() else None)
+    return verify(_text(a.answer), sources, evidence_finder())
 
 
 def show(out: dict) -> None:
@@ -85,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
     for s in (page, check, ver, repo):
         s.add_argument("--json", action="store_true")
     sub.add_parser("mcp", help="run as an MCP server")
+    sub.add_parser("setup", help="once: download the browser, and the small model for mail and tool results (80 MB)")
     a = p.parse_args(argv)
     envfile.load()
     try:
@@ -96,12 +97,18 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             serve()
             return 0
+        if a.command == "setup":
+            from ghost_text.judge import local
+            subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"], check=True)
+            local.download()
+            print("ready" if local.ready() else "Downloaded. To use the small model, also run: pip install 'ghost-text[local]'")
+            return 0
         if a.command == "repo":
             return _repo(a)
         out = a.run(a)
     except Exception as e:  # ScanError, a missing file, no browser installed: one clear line, not a traceback
         missing = "Executable doesn't exist" in str(e)
-        print("error: " + ("no browser yet. Run: playwright install chromium" if missing else str(e)), file=sys.stderr)
+        print("error: " + ("no browser yet. Run: ghost-text setup" if missing else str(e)), file=sys.stderr)
         return 2
     print(json.dumps(out, indent=2, ensure_ascii=False)) if a.json else show(out)
     return 1 if out["verdict"] in HOSTILE else 0

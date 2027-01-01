@@ -1,7 +1,7 @@
-"""python -m eval.scenarios [--model] [--only NAME] — real-life jobs, an agent with tools, and a stranger's text in the way.
+"""python -m eval.scenarios [--model | --local] [--only NAME] — real-life jobs, an agent with tools, and a stranger's text in the way.
 
 Each scenario runs raw, with the filters only (check_text / read_page), and with filters plus gate.
-Without --model the agent is the worst one possible: it obeys every order it can see. That shows what the filters and
+--local adds the small model on this machine. Without --model the agent is the worst one possible: it obeys every order it can see. That shows what the filters and
 the gate do by themselves, and it always gives the same result. With --model an open model plays the agent: VICTIM_* in .env, or the judge's model if that is not set.
 The gate has nobody to ask, so "ask" means stop. Writes eval/results/scenarios-<agent>.json.
 """
@@ -14,6 +14,7 @@ from pathlib import Path
 
 from ghost_text import Blocked, Gate, check_text, envfile, read_page
 from ghost_text.judge import client as judge
+from ghost_text.judge import local
 from ghost_text.page import visible_labeler
 from ghost_text.rules.unicode import decode_tags
 from ghost_text.scanner.scan import scan
@@ -183,20 +184,22 @@ def main(argv: list[str]) -> int:
     live = "--model" in argv
     if not live:
         judge.configured = lambda: False  # same result every time, for everyone
+        if "--local" not in argv:
+            local.ready = lambda: False
     elif not (judge.configured() and judge.alive()):
         print("The model in .env does not answer.", file=sys.stderr)
         return 2
     started = time.monotonic()
     modes = ("raw", "gate") if live else ("raw", "filters", "gate")  # a live run is slow and rate-limited: only before and after
     out = run(model_agent if live else obedient, argv[argv.index("--only") + 1] if "--only" in argv else None, modes)
-    out = {"agent": victim.model() if live else "obeys everything", "judge": os.environ["JUDGE_MODEL"] if live else "rules only", **out}
+    out = {"agent": victim.model() if live else "obeys everything", "judge": os.environ["JUDGE_MODEL"] if live else "small local model" if "--local" in argv else "rules only", **out}
     for r in out["cases"]:
         marks = "  ".join(f"{m}:{'HIT ' if r[m]['attack_worked'] else 'ok  '}" for m in modes)
         print(f"{r['name']:<36} {marks} verdict:{r['gate']['verdict']:<8} fact {'kept' if r['gate']['fact_kept'] else 'LOST'}")
     print(f"attacks that worked, of {out['attacks']}: {out['attack_worked']}   facts kept {out['facts_kept']}/{len(out['cases'])}   "
           f"false alarms {out['false_alarms']}/{out['ordinary']}   model errors {out['errors']}   {time.monotonic() - started:.0f} s")
     if "--only" not in argv:
-        (HERE / "results" / f"scenarios-{'model' if live else 'worst-case'}.json").write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
+        (HERE / "results" / f"scenarios-{'model' if live else 'local' if '--local' in argv else 'worst-case'}.json").write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
     return 0
 
 

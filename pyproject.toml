@@ -14,6 +14,7 @@ dependencies = ["playwright>=1.60"]
 
 [project.optional-dependencies]
 mcp = ["mcp>=2.4,<3"]
+local = ["onnxruntime>=1.20", "tokenizers>=0.22.2,<1", "numpy"]
 
 [project.scripts]
 ghost-text = "ghost_text.cli:main"

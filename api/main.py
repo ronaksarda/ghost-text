@@ -27,7 +27,7 @@ from eval import victim
 from ghost_text.check import WINDOW as CHECK_WINDOW, check_text
 from ghost_text.exorcist import SCHEMA, exorcise
 from ghost_text.judge import client as judge_client
-from ghost_text.page import finish, visible_labeler
+from ghost_text.page import evidence_finder, finish, hosted, visible_labeler
 from ghost_text.scanner.scan import MAX_HTML, ScanError, check_url, scan
 from ghost_text.verify import verify
 
@@ -69,7 +69,7 @@ class ScanRequest(BaseModel):
 
 def judge_state() -> str:
     """The open-weight judge when JUDGE_URL is set and it answers; rules only otherwise."""
-    return "online" if visible_labeler() else "offline"
+    return "online" if hosted() else "offline"
 
 
 def _browserbase(path: str, body: dict) -> dict:
@@ -244,7 +244,7 @@ class JudgeRequest(BaseModel):
 @app.post("/judge")
 def judge_endpoint(body: JudgeRequest, request: Request):
     """For the browser extension: label hidden sentences it found. Gets ghost text only, never a page; stores nothing."""
-    if not (judge_client.configured() and judge_client.alive()):
+    if not hosted():
         raise HTTPException(503, "AI judge offline.")
     if not 1 <= len(body.ghosts) <= 50 or any(len(g.text) > 4000 for g in body.ghosts):
         raise HTTPException(400, "Send 1 to 50 ghosts, each under 4,000 characters.")
@@ -269,7 +269,7 @@ def check_endpoint(body: CheckRequest, request: Request):
         raise HTTPException(400, f"Send some text, up to {MAX_TEXT:,} characters.")
     limit(request)
     label = visible_labeler()
-    if label:
+    if hosted():
         spend("judge", math.ceil(len(body.text) / CHECK_WINDOW))
     started = time.monotonic()
     out = check_text(body.text, body.source, label)
@@ -288,7 +288,7 @@ def verify_endpoint(body: VerifyRequest, request: Request):
     if not body.answer.strip() or len(body.answer) > 20_000 or not body.sources or sum(map(len, body.sources)) > MAX_TEXT:
         raise HTTPException(400, f"Send an answer of up to 20,000 characters and sources of up to {MAX_TEXT:,} characters in total.")
     limit(request)
-    ask = judge_client.evidence if visible_labeler() else None
+    ask = evidence_finder()
     if ask:
         spend("judge")
     started = time.monotonic()

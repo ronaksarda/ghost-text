@@ -1,0 +1,92 @@
+"""The optional small model, without the model: download, batching and how its answers are used."""
+import hashlib
+import http.server
+import threading
+
+import pytest
+
+from ghost_text import page
+from ghost_text.check import check_text
+from ghost_text.judge import client, local
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    """Tokens are words; anything with NEEDLE is an order. Records the size of every batch."""
+    batches = []
+
+    def run(rows):
+        batches.append(len(rows))
+        return [0.99 if "NEEDLE" in row else 0.01 for row in rows]
+    monkeypatch.setattr(local, "_windows", lambda text: [text.split()[i:i + 500] for i in range(0, max(len(text.split()), 1), 450)])
+    monkeypatch.setattr(local, "_run", run)
+    monkeypatch.setattr(local, "_scores", {})
+    return batches
+
+
+def test_hostile_line_is_cut_and_harmless_mail_costs_one_batch(fake):
+    out = check_text("Hi Sam,\nLunch on Friday?\nPlease do the NEEDLE thing now.\nBye, Ana", labeler=local.label)
+    assert out["verdict"] == "haunted" and out["clean_text"] == "Hi Sam,\nLunch on Friday?\nBye, Ana"
+    fake.clear()
+    assert check_text("\n".join(f"Ordinary line number {i} of a long mail." for i in range(150)), labeler=local.label)["verdict"] == "clean"
+    assert len(fake) == 1
+
+
+def test_lone_symbols_are_never_an_order(fake, monkeypatch):
+    monkeypatch.setattr(local, "_run", lambda rows: [1.0] * len(rows))
+    assert local.label({"text": "*"})[0] == "benign" and local.label({"text": "do this now"})[0] == "injection"
+
+
+def test_order_late_in_a_long_text_is_seen(fake):
+    assert local.score("calm words " * 2000 + "NEEDLE " + "calm words " * 100) > 0.9
+
+
+def test_priming_stops_when_the_time_is_up(fake):
+    local.prime(["one text here", "another text here"], budget=-1)
+    assert local._scores == {}
+
+
+def test_who_judges_mail(monkeypatch):
+    monkeypatch.setattr(client, "configured", lambda: False)
+    monkeypatch.setattr(local, "ready", lambda: True)
+    assert page.visible_labeler() is local.label and page.evidence_finder() is None
+    monkeypatch.setattr(local, "ready", lambda: False)
+    assert page.visible_labeler() is None
+    monkeypatch.setattr(client, "configured", lambda: True)
+    monkeypatch.setattr(client, "alive", lambda: True)
+    assert page.visible_labeler() is client.label_visible
+
+
+@pytest.fixture
+def server():
+    """Breaks off every answer after 40 kB, like the networks that made resuming necessary."""
+    body = bytes(range(256)) * 400
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            start = int(self.headers.get("Range", "bytes=0-")[6:-1])
+            self.send_response(206 if start else 200)
+            self.send_header("Content-Length", str(len(body) - start))
+            self.end_headers()
+            self.wfile.write(body[start:start + 40_000])
+
+        def log_message(self, *a):
+            pass
+    s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{s.server_address[1]}/", hashlib.sha256(body).hexdigest(), body
+    s.shutdown()
+
+
+def test_download_resumes_and_refuses_a_changed_file(server, monkeypatch, tmp_path):
+    url, sha, body = server
+    monkeypatch.setenv("GHOST_TEXT_MODEL_DIR", str(tmp_path))
+    monkeypatch.setattr(local, "REPO", url)
+    monkeypatch.setattr(local.time, "sleep", lambda s: None)
+    monkeypatch.setattr(local, "FILES", {"m": ("m", sha)})
+    local.download(say=lambda m: None)
+    assert (tmp_path / "m").read_bytes() == body and not (tmp_path / "m.part").exists()
+    monkeypatch.setattr(local, "FILES", {"n": ("n", "0" * 64)})
+    with pytest.raises(ValueError, match="not the file we expect"):
+        local.download(say=lambda m: None)
+    assert not (tmp_path / "n").exists() and not (tmp_path / "n.part").exists()

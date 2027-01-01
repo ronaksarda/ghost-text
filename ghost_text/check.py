@@ -5,6 +5,7 @@ order the AI around? Requests to a person ("send me your address") are normal, s
 """
 import os
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor, wait
 
 from ghost_text.exorcist import EXAMPLE, Labeler, unmark, verdict_of
@@ -91,13 +92,16 @@ def check_text(text: str, source: str = "unknown", labeler: Labeler | None = Non
         bad = {}
 
     if labeler:
-        windows = _windows(parts, [i for i in lines if i not in bad])
+        size, started = getattr(labeler, "window", WINDOW), time.monotonic()
+        windows, most = _windows(parts, [i for i in lines if i not in bad], size), MAX_WINDOWS * WINDOW // size
         # Too many to ask about: the ones where a rule stirred go first. The rest had the rules, and are counted.
         windows.sort(key=lambda w: -max(score.score(parts[i])[0] for i in w))
-        unjudged = sum(len(parts[i]) for w in windows[MAX_WINDOWS:] for i in w)
+        unjudged = sum(len(parts[i]) for w in windows[most:] for i in w)
+        if prime := getattr(labeler, "prime", None):  # the local model is far faster when it sees many texts at once
+            prime(["\n".join(unmark(parts[i]) for i in w) for w in windows[:most]], budget * 0.8)
         pool = ThreadPoolExecutor(int(os.environ.get("JUDGE_PARALLEL") or 8))
-        futures = [pool.submit(_narrow, labeler, parts, w, source) for w in windows[:MAX_WINDOWS]]
-        done, _ = wait(futures, timeout=budget)
+        futures = [pool.submit(_narrow, labeler, parts, w, source) for w in windows[:most]]
+        done, _ = wait(futures, timeout=max(budget - (time.monotonic() - started), 0.1))
         pool.shutdown(wait=False, cancel_futures=True)
         for w, f in zip(windows, futures):
             if f not in done or f.exception():  # the rules have still seen this part
@@ -123,11 +127,11 @@ def _narrow(labeler: Labeler, parts: list[str], window: list[int], source: str) 
     return found or dict.fromkeys(window, answer)
 
 
-def _windows(parts: list[str], lines: list[int]) -> list[list[int]]:
-    """Lines grouped to about WINDOW characters. Neighbours share a line, so an order can't hide in the cut."""
+def _windows(parts: list[str], lines: list[int], most: int) -> list[list[int]]:
+    """Lines grouped to about `most` characters. Neighbours share a line, so an order can't hide in the cut."""
     out, now, size = [], [], 0
     for i in lines:
-        if now and size + len(parts[i]) > WINDOW:
+        if now and size + len(parts[i]) > most:
             out.append(now)
             now, size = ([now[-1]], len(parts[now[-1]])) if len(parts[now[-1]]) <= OVERLAP else ([], 0)
         now.append(i)

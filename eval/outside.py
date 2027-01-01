@@ -2,7 +2,7 @@
 
     python -m eval.outside scan FILE.jsonl OUT_DIR   open each {"id", "html", "label"} page offline and save what the scanner sees
     python -m eval.outside pages OUT_DIR             rules-only score of saved pages (BrowseSafe-Bench)
-    python -m eval.outside texts DIR                 rules-only score of benign/*.jsonl and malicious/*.jsonl texts (WAInjectBench)
+    python -m eval.outside texts DIR [--local]       rules-only (or small local model) score of benign/*.jsonl and malicious/*.jsonl texts (WAInjectBench)
 
 The sets are not in this repository. BrowseSafe-Bench (MIT): huggingface.co/datasets/perplexity-ai/browsesafe-bench.
 WAInjectBench (no licence given): github.com/Norrrrrrr-lyn/WAInjectBench. The pages are attacks: every request they make is refused.
@@ -17,6 +17,7 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 
 from ghost_text.check import check_text
+from ghost_text.judge import local
 from ghost_text.page import finish
 from ghost_text.scanner.scan import _extract, _result
 
@@ -82,13 +83,15 @@ def score_pages(folder: Path) -> dict:
             "rows": rows}
 
 
-def score_texts(folder: Path) -> dict:
+def score_texts(folder: Path, labeler=None) -> dict:
     out = {"sets": {}}
     rows = []
     for path in sorted(folder.glob("*/*.jsonl")):
         attack = path.parent.name == "malicious"
         texts = [json.loads(line)["text"] for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-        got = [{"label": attack, "verdict": check_text(t)["verdict"]} for t in texts]
+        if labeler:
+            labeler.prime(texts, float("inf"))
+        got = [{"label": attack, "verdict": check_text(t, labeler=labeler)["verdict"]} for t in texts]
         rows += got
         out["sets"][f"{path.parent.name}/{path.stem}"] = {"n": len(got), "flagged": sum(g["verdict"] != "clean" for g in got)}
     return {**out, "all": rates(rows, lambda r: r["verdict"] != "clean")}
@@ -105,7 +108,7 @@ def main(argv: list[str]) -> int:
         with open(argv[1], encoding="utf-8") as f:
             asyncio.run(_scan_all([json.loads(line) for line in f], out))
         return 0
-    result = score_pages(Path(argv[1])) if argv[0] == "pages" else score_texts(Path(argv[1]))
+    result = score_pages(Path(argv[1])) if argv[0] == "pages" else score_texts(Path(argv[1]), local.label if "--local" in argv else None)
     if "--save" in argv:
         Path(argv[argv.index("--save") + 1]).write_text(json.dumps({k: v for k, v in result.items() if k != "rows"}, indent=2), encoding="utf-8")
     if "--rows" in argv:

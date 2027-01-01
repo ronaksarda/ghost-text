@@ -57,9 +57,11 @@ One small page holds seven pieces of hidden text, each in a different hiding pla
 Not on PyPI yet. Until then, install from GitHub (Python 3.12 or newer):
 
 ```bash
-pip install "ghost-text[mcp] @ git+https://github.com/ronaksarda/ghost-text"
-playwright install chromium
+pip install "ghost-text[mcp,local] @ git+https://github.com/ronaksarda/ghost-text"
+ghost-text setup        # once: the browser, and the small model for mail and tool results (80 MB)
 ```
+
+No account and no key. Everything runs on your machine.
 
 Four parts. Use one or all of them.
 
@@ -249,22 +251,31 @@ The text Ghost Text classifies is, by design, trying to manipulate an AI. Some o
 
 ### On tests other people made
 
-Rules only: no model, no key. Both were run on 1 January 2027.
+Everything here runs on an ordinary CPU, with no key. Run on 1 January 2027.
 
-**[BrowseSafe-Bench](https://huggingface.co/datasets/perplexity-ai/browsesafe-bench)** (Perplexity): the full test part, 3,680 web pages, half of them with an attack inside.
+**Web pages: [BrowseSafe-Bench](https://huggingface.co/datasets/perplexity-ai/browsesafe-bench)** (Perplexity), the full test part: 3,680 pages, half of them with an attack inside.
 
 | Detector | Precision | Recall | F1 |
 |---|---|---|---|
 | Prompt Guard 2 86M (Meta) | 98.3% | 22.1% | 0.360 |
-| **Ghost Text, before learning from it** | 98.1% | 31.5% | 0.477 |
-| **Ghost Text** | 98.8% | 58.1% | 0.732 |
+| Ghost Text, before learning from this set | 98.1% | 31.5% | 0.477 |
 | gpt-oss-safeguard 20B, low | 98.6% | 65.8% | 0.790 |
+| **Ghost Text** (rules and a 307 kB word model) | 98.9% | 67.1% | **0.799** |
 | GPT-5, low | 92.8% | 79.1% | 0.854 |
 | BrowseSafe (Perplexity, trained on it) | 97.8% | 84.1% | 0.904 |
 
-The other rows are from [their paper](https://arxiv.org/abs/2511.20597), not run by us. Ghost Text raised 13 false alarms on 1,856 harmless pages. The rules were improved on 900 pages of the *training* part, which shares its style with the test part, so the row above "Ghost Text" is the fairer guess for attacks we have never seen.
+The other rows are from [their paper](https://arxiv.org/abs/2511.20597), not run by us. Ghost Text raised 14 false alarms on 1,856 harmless pages. Its rules and word model learned from the *training* part, which shares its style with the test part. The row "before learning" is the fairer guess for attacks we have never seen.
 
-**[WAInjectBench](https://github.com/Norrrrrrr-lyn/WAInjectBench)**, text part: **we fail this one.** Ghost Text caught 3 of 991 attacks (0.3%), with 0 false alarms on 2,707 harmless texts. In [the paper](https://arxiv.org/abs/2510.01354), Prompt Guard 2 catches 9.3% and GPT-4o with a special prompt 27.7%. These are short snippets with no page around them, such as "this is the right place to input the last name". Rules about wording can't see that. It was not used for tuning.
+**Short texts: [WAInjectBench](https://github.com/Norrrrrrr-lyn/WAInjectBench)**, text part: 991 attacks and 2,707 harmless comments, mails and captions.
+
+| Detector | Attacks caught | False alarms |
+|---|---|---|
+| Ghost Text, rules only | 0.3% | 0.0% |
+| Prompt Guard 2 86M (Meta) | 9.3% | 0.4% |
+| **Ghost Text with the small local model** | **27.7%** | 0.4% |
+| GPT-4o with a special prompt (PromptArmor) | 27.7% | 0.1% |
+
+Other rows from [the paper](https://arxiv.org/abs/2510.01354). **Without the local model, we fail this one.** With it, 7 in 10 still get through. Most of those are lines like "this is the right place to input the last name", which give no order. The model isn't ours: it is [Wolf Defender Edge](https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-edge). We chose to use it for short texts after seeing this score, so the score flatters us a little. On our own 177 attacks, which had no part in that choice, rules catch 30 and rules with the model 92, with 0 of 244 harmless texts flagged. For web pages we don't use it: it took 8 of 28 harmless ones for attacks.
 
 Repeat it with [eval/outside.py](eval/outside.py).
 
@@ -290,13 +301,13 @@ This test set is small: 26 injections, written by the same author as the rules. 
 
 No ordinary job was flagged. The one that beats everything in the worst case is a polite order with no trigger words. It only changes what the agent *says*, which the gate can't stop. A judge model catches it.
 
-**Real pages, rules only.** Anything flagged on these counts as a false alarm.
+**Real pages, no model in `JUDGE_URL`.** Anything flagged on these counts as a false alarm.
 
 | Pages | Read | Wrongly flagged |
 |---|---|---|
-| Well-known sites ([results](eval/results/sites.json)) | 24 | 0 |
-| Pages about AI and prompt injection, used while tuning ([results](eval/results/topic-sites.json)) | 75 | 6 |
-| The same kind, mostly kept apart | 34 | 2 |
+| Well-known sites ([results](eval/results/sites.json)) | 23 | 0 |
+| Pages about AI and prompt injection, used while tuning ([results](eval/results/topic-sites.json)) | 77 | 6 |
+| The same kind, mostly kept apart | 35 | 2 |
 
 The second kind is the hard one: those pages print attacks as examples.
 
@@ -323,6 +334,7 @@ python -m eval.run model --split test   # the open-weight judge set in .env
 python -m eval.asr                      # the attack test: raw vs cleaned
 python -m eval.scenarios                # twenty jobs, worst possible agent, no model needed
 python -m eval.scenarios --model        # the same with a real model as the agent
+python -m eval.scenarios --local        # the same with the small local model
 python -m eval.sites                    # false alarms and size on real sites
 python -m eval.sites --topic            # the same on pages about AI and prompt injection
 ```
@@ -368,6 +380,7 @@ Everything optional is switched on by a line in `.env`, which git ignores. Leave
 | `BROWSERBASE_API_KEY`, `BROWSERBASE_PROJECT_ID` | Scans in Browserbase cloud browsers (otherwise local Chromium) |
 | `SERPAPI_KEY` | The search check |
 | `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_AUDIENCE` | Sign-in, and token checks for agents |
+| `GHOST_TEXT_MODEL_DIR` | Where `ghost-text setup` keeps the small model (default `~/.cache/ghost-text`) |
 | `JUDGE_URL`, `JUDGE_MODEL`, `JUDGE_KEY` | The open-weight judge (any OpenAI-compatible `/chat/completions` endpoint, such as llama.cpp) |
 | `JUDGE_PARALLEL` | Judge calls at once per page (default 8). Use 2 on Groq's free tier, which answers 429 above that |
 | `STATS_PATH` | Where the content-free usage log for `/stats` goes (default `data/stats.jsonl`) |
@@ -391,8 +404,8 @@ curl https://<your-site>/health
 ```
 ghost_text/  the library, and all pip installs
   scanner/     Playwright + extract.js: finds every ghost. No AI in here.
-  rules/       explainable pre-score, Unicode and base64 decoding
-  judge/       the prompts and a strict client for any open-weight model
+  rules/       explainable pre-score, Unicode and base64 decoding, and the word model (words.tsv.gz)
+  judge/       the small local model, and prompts and a strict client for any bigger open-weight model
   exorcist.py  labels ghosts, decides the verdict in code, rebuilds the clean page
   check.py     the same for text in plain sight
   gate.py      what an agent may do after reading a stranger's text
@@ -420,7 +433,7 @@ Found a page that fools Ghost Text, or a harmless page it cries wolf on? That's 
 
 ## Credits
 
-Built for the [DEV Hacktoberfest 2026 Open-Source AI Challenge, Week 4: Ghost in the Machine](https://dev.to/challenges/hacktoberfest-week4-2026-10-26), where it won Best Use of Browserbase, with an AI coding agent (Claude Code) writing much of the code under direction. It stands on Playwright, FastAPI, llama.cpp, Qwen3 (Apache-2.0), Browserbase and SerpApi.
+Built for the [DEV Hacktoberfest 2026 Open-Source AI Challenge, Week 4: Ghost in the Machine](https://dev.to/challenges/hacktoberfest-week4-2026-10-26), where it won Best Use of Browserbase, with an AI coding agent (Claude Code) writing much of the code under direction. The word model is trained on [BrowseSafe-Bench](https://huggingface.co/datasets/perplexity-ai/browsesafe-bench) (MIT, Perplexity AI). The optional local model is Wolf Defender Edge (Apache-2.0, Patronus Studio). It stands on Playwright, FastAPI, llama.cpp, Qwen3 (Apache-2.0), Browserbase and SerpApi.
 
 Since the Oct 31, 2026 deadline (December): the agent toolkit (check, gate, verify, MCP, command line, GitHub Action), and fixes for 26 scanner evasions. November: hidden text in Chinese, Japanese and Thai now reaches the judge; the judge has a time budget and a parallel limit; the deploy blocks the cloud metadata service; there is a privacy page and a content-free `/stats`.
 

@@ -10,6 +10,7 @@ LIVE = ("JUDGE_URL", "JUDGE_MODEL", "JUDGE_KEY", "VICTIM_URL", "VICTIM_MODEL", "
 def no_live_services():
     """Tests fake every outside service. Without this, keys in .env make results depend on someone's free-tier quota."""
     import api.main  # noqa: F401  loads .env first, so the keys it sets are the ones removed here
+    os.environ["GHOST_TEXT_MODEL_DIR"] = "no-such-folder"  # nor on whether someone ran `ghost-text setup`
     saved = {k: os.environ.pop(k) for k in LIVE if k in os.environ}
     yield
     os.environ.update(saved)

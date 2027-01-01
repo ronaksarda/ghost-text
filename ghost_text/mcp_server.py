@@ -7,8 +7,7 @@ import asyncio
 from mcp.server.mcpserver import MCPServer
 
 from ghost_text.check import check_text
-from ghost_text.judge import client as judge
-from ghost_text.page import read_page, visible_labeler
+from ghost_text.page import evidence_finder, read_page, visible_labeler
 from ghost_text.scanner.scan import ScanError
 from ghost_text.verify import verify
 
@@ -54,7 +53,7 @@ async def check_untrusted_text(text: str, source: str = "unknown") -> str:
 async def verify_answer(answer: str, sources: list[str]) -> dict:
     """Check that an answer is backed by the text it came from. Lists sentences whose facts are not in the sources, which
     are probably made up."""
-    out = await asyncio.to_thread(lambda: verify(answer, sources, judge.evidence if visible_labeler() else None))
+    out = await asyncio.to_thread(lambda: verify(answer, sources, evidence_finder()))
     return {"verdict": out["verdict"], "judge": out["judge"],
             "claims": [{k: c[k] for k in ("claim", "status", "why")} for c in out["claims"]]}
 
