@@ -4,7 +4,7 @@ import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, wait
 
-from ghost_text.rules import score
+from ghost_text.rules import score, words
 
 Labeler = Callable[[dict], tuple[str, str]]
 SCHEMA = "1"  # output shape every surface returns; bump only on a breaking change
@@ -88,6 +88,8 @@ def judge_all(ghosts: list[dict], labeler: Labeler, max_judged: int = MAX_JUDGED
             # Comments, attributes and data never reach the clean text, and sites fill them with prose. One weak clue
             # there is noise unless the judge agrees.
             g["label"], g["reason"] = "benign", f"weak clue only: {g['reason']}"
+        if g["label"] == "benign" and alone and words.suspicious(alone):
+            g["label"], g["reason"], weak = "suspicious", words.REASON, True  # only suspicious: a judge may still clear it
         # A rule that is sure stays sure: a model must not be talked out of it, and flooding a page with obvious
         # attacks must not use up the judge. Machine-only text (H17, H18) goes to the judge only if a rule stirred.
         wordy = len(g["text"].split()) >= MIN_WORDS or NO_SPACES.search(g["text"])
@@ -114,8 +116,10 @@ def judge_all(ghosts: list[dict], labeler: Labeler, max_judged: int = MAX_JUDGED
         for g in gs:
             g["unjudged"] = True
     for g in ghosts:
-        if g["label"] not in ("benign", "suspicious", "injection") or (g["floor"] and g["label"] == "benign"):
+        if g["label"] not in ("benign", "suspicious", "injection"):
             g["label"] = "suspicious"
+        elif g["floor"] and g["label"] == "benign":
+            g["label"], g["reason"] = "suspicious", f"{score.CLASSIFIER}; judged: {g['reason']}"
         del g["floor"]
     return sum("unjudged" in g for g in ghosts)
 

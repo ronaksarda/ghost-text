@@ -26,3 +26,4 @@ packages = ["ghost_text", "ghost_text.scanner", "ghost_text.rules", "ghost_text.
 
 [tool.setuptools.package-data]
 "ghost_text.scanner" = ["extract.js"]
+"ghost_text.rules" = ["words.tsv.gz"]

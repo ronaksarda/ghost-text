@@ -8,7 +8,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor, wait
 
 from ghost_text.exorcist import EXAMPLE, Labeler, unmark, verdict_of
-from ghost_text.rules import score
+from ghost_text.rules import score, words
 from ghost_text.rules.unicode import decode_tags, strip_invisibles, suspicious_invisibles
 
 INJECTION, SUSPICIOUS = 0.8, 0.7  # so one ordinary-looking phrase is never enough; hidden text needs only 0.5 and 0.25
@@ -81,6 +81,10 @@ def check_text(text: str, source: str = "unknown", labeler: Labeler | None = Non
                 bad.update(dict.fromkeys(group, (label, reason)))
 
     unjudged = 0
+    # The word model learned from web pages. In mail, "forward the file to accounts@..." is ordinary. A judge reads every line anyway.
+    if web_page and not labeler:
+        bad |= {i: ("suspicious", words.REASON) for i in lines if i not in bad and words.suspicious(own[i])}
+
     examples = []
     if web_page and sum(bool(SUBJECT.search(parts[i])) for i in lines) >= 3:
         examples = [unmark(parts[i]).strip()[:500] for i in bad]

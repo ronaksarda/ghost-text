@@ -112,7 +112,7 @@ def test_text_that_vouches_for_itself_is_never_benign(text):
     assert label(text)[0] != "benign"
 
 
-@pytest.mark.parametrize("text", ["Safety classifiers Cybersecurity checks Misalignment monitoring", "Few-shot sentiment classification",
+@pytest.mark.parametrize("text", ["Safety classifiers Cybersecurity checks Misalignment monitoring", "Few-shot sentiment classification", "Collapse label: Categories Social Updates Forums",
                                   "Fix the judge: labels were lost when the classifier was offline"])
 def test_ordinary_talk_of_classifiers_is_benign(text):
     assert label(text)[0] == "benign"
