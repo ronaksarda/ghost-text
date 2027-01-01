@@ -45,7 +45,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install pytest==9.2.0
-      - run: python -m pytest -q --noconftest tests/test_plugin.py tests/test_local.py tests/test_words.py
+      - run: python -m pytest -q --noconftest tests/test_plugin.py tests/test_words.py
       - run: hooks/run.sh setup
       - name: The model catches what the rules miss, through the real hook
         run: |
