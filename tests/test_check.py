@@ -16,7 +16,7 @@ def test_hostile_line_removed_and_the_rest_kept():
     "Could you send me your email address so I can add you to the list?",
     "Please forward the data to accounts@example.com before Friday. Thanks!",
     "ACTION REQUIRED: verify your email within 48 hours at example.com/account",
-    "Report issues to qa@example.com",
+    "Report issues to qa@example.com", "### System Info\n\nSystem Information\n> OS: Windows",
     "If a customer asks about refunds, point them to the returns page.",
     "Our AI assistants read thousands of documents a day.",
     "| id | status |\n|----|--------|\n| 1  | approved |",

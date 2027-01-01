@@ -14,6 +14,7 @@
 </p>
 
 <p align="center">
+  <a href="#for-claude-code">For Claude Code</a> ·
   <a href="#for-your-agent">For your agent</a> ·
   <a href="#ghost-text-shield-the-browser-extension">Browser extension</a> ·
   <a href="#check-one-page">Website</a> ·
@@ -51,6 +52,28 @@ This is **prompt injection**, the top risk in the OWASP Top 10 for LLM applicati
 </table>
 
 One small page holds seven pieces of hidden text, each in a different hiding place, and six of them are orders. [demo/haunted-shop.html](demo/haunted-shop.html) is the bait page. Open it and try to find them yourself.
+
+## For Claude Code
+
+Claude Code reads issues, web pages and READMEs that strangers wrote. This plugin takes orders aimed at the AI out of them **before Claude reads them**, and asks you before risky actions afterwards.
+
+```
+/plugin install ghost-text --marketplace ronaksarda/ghost-text
+/ghost-text:setup
+```
+
+The second line is optional. It downloads a small model (about 150 MB with its tools, no key) that also catches orders the rules don't know. You need Python 3.11 or newer, and Claude Code 2.1.121 or newer. On an older one you get a warning, but the text stays in. Below 2.1.275, install with `/plugin marketplace add ronaksarda/ghost-text` and then `/plugin install ghost-text@ghost-text`.
+
+| | What happens |
+|---|---|
+| Web pages, searches, downloads, connected services (MCP) | Orders to the AI are taken out. You see what was removed. Claude only learns that something was |
+| Your own files and command output | Left alone, except for orders nobody can see: HTML comments and invisible characters |
+| After such an order was found: deleting, pushing, publishing, installing, sending, reading secrets | Needs your yes, even with permission prompts switched off |
+| An address that came from a page and not from you | Needs your yes when a risky command uses it |
+
+**What it costs you.** On a five-year-old laptop: half a second for a command or a file, 1.5 to 2 seconds for a web page or an issue with the small model. Of 838 public GitHub issues, comments and READMEs, the rules cut something from 4, all for one reason that is now fixed. With the small model, 3 of 260 (2 of them the same reason).
+
+**What it can't do.** It can't clean the error text of a failed command, because Claude Code doesn't let a plugin change that. It doesn't see what Claude Code's built-in browser or other plugins do on their own. A polite order without trigger words still gets through. If the plugin breaks, it steps aside and your tools work as before; `errors.log` in its data folder says why. Nothing leaves your machine, and the session log holds no text, only hashes.
 
 ## For your agent
 
@@ -421,6 +444,7 @@ deploy/      one-server setup: app + judge + HTTPS
 docs/        the audit
 tests/       every technique, every false alarm we've found, and everything above
 action.yml   the GitHub Action
+.claude-plugin/, hooks/, commands/   the Claude Code plugin
 ```
 
 ## Add a ghost
