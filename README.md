@@ -31,7 +31,7 @@ The second line is optional: a small model (about 150 MB with its tools) that ca
 | Deleting, pushing, publishing, installing, sending, reading secrets | Needs your yes once such an order was found, even with permission prompts switched off |
 | An address that came from a page, not from you | Needs your yes when a risky command uses it |
 
-It costs 0.2 seconds for a command or a file, and 0.5 to 1.5 seconds for a stranger's text (Intel i7-1165G7). Sites you trust go into the plugin's settings. What was taken out is kept for you in `removed.log` in the plugin's data folder.
+It costs about 0.15 seconds for a command or a file, and 0.4 to 1.7 seconds for a stranger's text of 1 to 60 kB (laptop with an Intel i7-1165G7). Sites you trust go into the plugin's settings. What was taken out is kept for you in `removed.log` in the plugin's data folder.
 
 ## Does it work?
 
