@@ -22,7 +22,7 @@
 /ghost-text:setup
 ```
 
-The second line is optional: a small model (about 150 MB with its tools) that catches orders the rules don't know. Needs Python 3.11+ and Claude Code 2.1.121+. On a version below 2.1.275, run `/plugin marketplace add ronaksarda/ghost-text`, then `/plugin install ghost-text@ghost-text`.
+The second line is optional: a small model (about 150 MB with its tools) that catches orders the rules don't know. Needs Python 3.11+ and Claude Code 2.1.121+, and on Windows also [Git for Windows](https://git-scm.com/download/win). On a version below 2.1.275, run `/plugin marketplace add ronaksarda/ghost-text`, then `/plugin install ghost-text@ghost-text`.
 
 | | What happens |
 |---|---|

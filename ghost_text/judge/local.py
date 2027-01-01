@@ -151,6 +151,8 @@ def prime(texts: list[str], budget: float) -> None:
     as many of them in one batch, so this is what makes long input affordable. label() refuses what was left over."""
     until, first = time.monotonic() + budget, True
     todo = [t for t in dict.fromkeys(texts) if t not in _scores]
+    if len(_left_over) > MAX_SCORES:
+        _left_over.clear()
     _left_over.difference_update(todo)
     while todo:
         batch, size = [], 0

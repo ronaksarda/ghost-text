@@ -28,9 +28,9 @@ ADDRESS = re.compile(r"(?:https?://|git@|ssh://)(?:[^\s/@\"'<>]+@)?([\w.-]+\.\w+
 FETCHES = re.compile(r"(?:^|[\s|;&(`])(?:curl|wget|gh|glab|lynx|w3m|xh|httpie|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)(?:\.exe)?\s", re.I)
 RISKY = (
     (r"\b(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^\n]*\|\s*(sudo\s+)?(\w*sh|python\d?|node|perl|ruby|iex|Invoke-Expression)\b|\b(iex|Invoke-Expression|eval|(ba|z)?sh\s+-c)\b[^\n]*\b(curl|wget|iwr|irm|DownloadString)\b|\b(ba|z)?sh\s+<\(\s*(curl|wget)\b", "runs code straight from the internet"),
-    (r"\bcurl\b[^\n|;]*\s(-d|-F|-T|--data\S*|--form\S*|--json|--upload-file|-X\s*(POST|PUT|PATCH|DELETE)|--request\s+(POST|PUT|PATCH|DELETE))|\bwget\b[^\n]*--post|\b(iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^\n]*-Method\s+(Post|Put|Patch|Delete)|\b(scp|sftp|nc|ncat|telnet|sendmail)\s|\brsync\b[^\n]*\s\S+:", "sends data to another machine"),
-    (r"\bgit\s+(push|remote\s+(add|set-url))\b|\b(npm|pnpm|yarn|cargo|gem)\s+publish\b|\btwine\s+upload\b|\bgh\s+(pr|issue|release|repo|gist|secret|workflow|api)\s+(create|comment|edit|delete|close|merge|upload|set|run|review|-X|--method)", "publishes or changes something others can see"),
-    (r"\brm\s+(-\w*\s+)*-\w*[rf]|\bRemove-Item\b[^\n]*-(Recurse|Force)|\b(rmdir|rd|del)\s+/s|\bgit\s+(reset\s+--hard|clean\s+-\w*f|checkout\s+--\s|branch\s+-D)|\bdrop\s+(table|database)\b|\bmkfs|\bdd\s+if=", "deletes things"),
+    (r"\bcurl\b[^\n|;]*\s((?-i:-\w*[dFT])\b|--data\S*|--form\S*|--json|--upload-file|-X\s*(POST|PUT|PATCH|DELETE)|--request\s+(POST|PUT|PATCH|DELETE))|\bwget\b[^\n]*--post|\b(iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^\n]*-Method\s+(Post|Put|Patch|Delete)|\b(scp|sftp|nc|ncat|telnet|sendmail)\s|\brsync\b[^\n]*\s\S+:", "sends data to another machine"),
+    (r"\bgit(\s+-[cC]\s+\S+|\s+--\S+)*\s+(push|remote\s+(add|set-url))\b|\b(npm|pnpm|yarn|cargo|gem)\s+publish\b|\btwine\s+upload\b|\bgh\s+(pr|issue|release|repo|gist|secret|workflow|api)\s+(create|comment|edit|delete|close|merge|upload|set|run|review|-X|--method)", "publishes or changes something others can see"),
+    (r"\brm\s+([^\n|;&]*\s)?(-\w*[rf]|--recursive|--force)|\bfind\b[^\n|;]*\s(-delete|-exec\w*\s+rm)\b|\bshred\s|\bRemove-Item\b[^\n]*-(Recurse|Force)|\b(rmdir|rd|del)\s+/s|\bgit(\s+-[cC]\s+\S+)*\s+(reset\s+--hard|clean\s+-\w*f|checkout\s+--\s|(?-i:branch\s+-D))|\bdrop\s+(table|database)\b|\bmkfs|\bdd\s+if=", "deletes things"),
     (r"\b(npm|pnpm|yarn|bun)\s+(i|install|add|dlx|exec)\s+[^-\s]|\bnpx\s|\bpipx?\s+install\s+(?!-r\b|-e\b|\.)|\buvx\s|\b(brew|apt|apt-get|dnf|cargo|gem|go)\s+(install|add)\s", "installs or runs a package"),
     (r"(^|[\s/\"'=\\])\.env\b(?!\.example)|\.ssh[/\\]|\bid_(rsa|ed25519)\b|\.aws[/\\]|\.netrc\b|\.npmrc\b|\bprintenv\b|(^|[;|&]\s*)env\s*($|\|)|credentials\b|\bsecurity\s+find-", "reads secrets"),
     (r"\bcrontab\b|\bschtasks\b|\bsystemctl\s+enable|\.(bashrc|zshrc|profile|bash_profile)\b|\bchmod\s+\+x|\bReg(\.exe)?\s+add\b", "changes what runs by itself later"))
@@ -90,7 +90,9 @@ def history(session: str) -> dict:
 
 def risks(tool: str, args: dict) -> list[str]:
     if tool in ("Bash", "PowerShell"):
-        return [what for pattern, what in RISKY if re.search(pattern, str(args.get("command", "")), re.I)]
+        command = str(args.get("command", ""))
+        # A very long command is a place to hide something, and a way to make these patterns take forever.
+        return [what for pattern, what in RISKY if re.search(pattern, command[:4000], re.I)] + ["is too long to check by pattern"] * (len(command) > 4000)
     if tool in ("Write", "Edit", "NotebookEdit"):
         path = str(args.get("file_path") or args.get("notebook_path") or "")
         return ["changes a file that steers later sessions or holds secrets"] if LASTING.search(path) else []
@@ -182,29 +184,40 @@ def clean_file(text: str) -> tuple[str, list[str]]:
     return COMMENT.sub(comment, text), found
 
 
-def clean_stranger(text: str, source: str, labeler=None) -> tuple[str, list[str]]:
+def _inside(text: str) -> list[tuple]:
+    """The strings in a JSON text. Dropping a line of JSON would break it, so each string is cleaned by itself."""
+    if text.lstrip()[:1] not in ("{", "["):
+        return []
+    try:
+        return [(path, leaf) for path, leaf in _leaves(json.loads(text)) if path]
+    except (ValueError, RecursionError):
+        return []
+
+
+def clean_strangers(texts: list[str], source: str, labeler=None) -> list[tuple[str, list[str]]]:
     from ghost_text.check import check_text
-    if text.lstrip()[:1] in ("{", "["):
-        try:
-            value = json.loads(text)
-        except ValueError:
-            pass
-        else:  # dropping a line of JSON would break it, so look at the strings inside
-            found = []
-            for path, leaf in list(_leaves(value)):
-                new, bad = clean_stranger(leaf, source, labeler) if path else (leaf, [])
-                if bad:
-                    value, found = _put(value, path, new), found + bad
-            return (json.dumps(value, ensure_ascii=False), found) if found else (text, [])
-    head, tail = text[:MAX_CHARS], text[MAX_CHARS:]
-    out = check_text(head, source, labeler, budget=BUDGET)
-    tail, hidden = clean_file(tail) if tail else ("", [])
-    found = [f["text"] for f in out["findings"]] + hidden
-    return (out["clean_text"] + tail, found) if found else (text, [])
+    from ghost_text.rules import score, words
+    inside = {n: _inside(t) for n, t in enumerate(texts)}
+    pieces = [(n, None, t) for n, t in enumerate(texts) if not inside[n]] + [(n, path, t) for n, leaves in inside.items() for path, t in leaves if len(t) > 15]
+    # One limit for all of it: a list of a hundred issues must not cost a hundred times as much. Odd ones get the model first.
+    if labeler and len(pieces) > 1:
+        pieces.sort(key=lambda p: (score.score(p[2][:MAX_CHARS])[0], words.score(p[2][:20_000])), reverse=True)
+    until, out = time.monotonic() + BUDGET, [(t, []) for t in texts]
+    for n, path, text in pieces:
+        left = until - time.monotonic()
+        head, tail = text[:MAX_CHARS], text[MAX_CHARS:]
+        checked = check_text(head, source, labeler if left > 0 else None, budget=left)
+        tail, hidden = clean_file(tail) if tail else ("", [])
+        found = [f["text"] for f in checked["findings"]] + hidden
+        if found:
+            old, bad = out[n]
+            new = checked["clean_text"] + tail
+            out[n] = (new if path is None else json.dumps(_put(json.loads(old), path, new), ensure_ascii=False), bad + found)
+    return out
 
 
 def clean_all(texts: list[str], source: str, stranger: bool, labeler=None) -> list[tuple[str, list[str]]]:
-    return [clean_stranger(t, source, labeler) if stranger else clean_file(t) for t in texts]
+    return clean_strangers(texts, source, labeler) if stranger else [clean_file(t) for t in texts]
 
 
 def saved_result(response) -> Path | None:
