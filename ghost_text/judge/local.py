@@ -17,7 +17,7 @@ from pathlib import Path
 from ghost_text.exorcist import NO_SPACES
 
 REPO = "https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-edge/resolve/5ad6f87229f61dc293d0c7dee2e8ce09396adf81/"
-FILES = {  # saved name: (path in the repository, sha256). A changed file is refused.
+FILES = {  # saved name: (path in the repository, sha256 of the download). A changed file is refused.
     "model.onnx": ("onnx/int8_int4_embeddings_x86_weight_only/model.onnx", "94068c581c389ea3f1bbe0231d8e6e135793b2a19f725b54207684962f8fd2a8"),
     "tokenizer.json": ("tokenizer.json", "b3f42c219f2199c2c79649d4a8dee96a1868db65f15ab83fc47978a485e1ade3"),
 }
@@ -29,6 +29,60 @@ _scores: dict[str, float] = {}  # a site repeats the same lines on every page
 _left_over: set[str] = set()
 BATCH = 600  # tokens per run, so the time limit is looked at about once a second even on a slow machine
 _one_at_a_time = threading.Lock()  # each run already uses every core
+
+
+def _varint(data, at: int) -> tuple[int, int]:
+    value = shift = 0
+    while True:
+        byte = data[at]
+        at += 1
+        value |= (byte & 0x7F) << shift
+        if byte < 0x80:
+            return value, at
+        shift += 7
+
+
+def _as_varint(value: int) -> bytes:
+    out = b""
+    while value > 0x7F:
+        out, value = out + bytes([value & 0x7F | 0x80]), value >> 7
+    return out + bytes([value])
+
+
+def _fields(data):
+    """(number, tag and length as written, content) of each field of a protobuf message."""
+    at = 0
+    while at < len(data):
+        start = at
+        tag, at = _varint(data, at)
+        if tag & 7 == 2:
+            size, at = _varint(data, at)
+        else:
+            end = _varint(data, at)[1] if tag & 7 == 0 else at + (8 if tag & 7 == 1 else 4)
+            size = end - at
+        yield tag >> 3, data[start:at], data[at:at + size]
+        at += size
+
+
+def faster(model: bytes) -> bytes:
+    """Switch on whole-number maths in the published file: about twice as fast on a page, ten times on a short line, and
+    nearly the same answers (83 of our 177 attacks instead of 85, 5 of 900 harmless texts flagged instead of 3). It is one
+    attribute (accuracy_level = 4) on every MatMulNBits node: model (field 7: graph (field 1: node (field 4: name, 5: attribute)))."""
+    extra = b"\x0a\x0eaccuracy_level\x18\x04\xa0\x01\x02"
+    extra = b"\x2a" + _as_varint(len(extra)) + extra
+    out = []
+    for number, head, content in _fields(memoryview(model)):
+        if number == 7:
+            graph = []
+            for inner, inner_head, node in _fields(content):
+                if inner == 1 and any(n == 4 and bytes(c) == b"MatMulNBits" for n, _, c in _fields(node)):
+                    node = bytes(node) + extra
+                    inner_head = b"\x0a" + _as_varint(len(node))
+                graph += [inner_head, node]
+            content = b"".join(graph)
+            head = b"\x3a" + _as_varint(len(content))
+        out += [head, content]
+    return b"".join(out)
 
 
 def folder() -> Path:
@@ -43,7 +97,7 @@ def download(say=print) -> None:
     folder().mkdir(parents=True, exist_ok=True)
     for name, (path, sha) in FILES.items():
         target, part = folder() / name, folder() / f"{name}.part"
-        if target.exists() and hashlib.sha256(target.read_bytes()).hexdigest() == sha:
+        if target.exists():  # only ever put there after the check below
             continue
         say(f"downloading {name} ...")
         for attempt in range(30):  # some networks reset long downloads, so go on from where it stopped
@@ -54,6 +108,8 @@ def download(say=print) -> None:
                     while block := r.read(1 << 16):
                         f.write(block)
                 if hashlib.sha256(part.read_bytes()).hexdigest() == sha:
+                    if name == "model.onnx":
+                        part.write_bytes(faster(part.read_bytes()))
                     part.replace(target)
                     break
                 if r.length in (0, None):  # complete, and still wrong: trying again would fetch the same file

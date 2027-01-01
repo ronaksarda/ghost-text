@@ -12,5 +12,13 @@
     "security",
     "prompt-injection",
     "hooks"
-  ]
+  ],
+  "userConfig": {
+    "trusted": {
+      "type": "string",
+      "title": "Trusted sources",
+      "description": "Sites and connected services to leave alone, separated by commas. For example: docs.mycompany.com, my-internal-server",
+      "default": ""
+    }
+  }
 }
