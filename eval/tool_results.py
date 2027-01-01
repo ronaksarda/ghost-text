@@ -3,6 +3,8 @@
     python -m eval.tool_results fetch DIR             public issues, comments and READMEs of fifteen repositories (not kept in this one)
     python -m eval.tool_results own [--local]         our own dataset, every text in plain sight, as if a tool returned it
     python -m eval.tool_results real DIR [--local]    those GitHub texts: whatever is cut out of them is looked at by a person
+    python -m eval.tool_results mail FILE.json        office mails (a list of texts) that no model here was trained on, rules only
+    python -m eval.tool_results html DIR              saved pages (*.html, such as those in topic_sites.txt), rules only
     python -m eval.tool_results pages FILE.jsonl      every fourth BrowseSafe-Bench page as raw HTML, as curl would bring it, rules only
     Add --save FILE to keep the counts. --local adds the small model (ghost-text setup)."""
 import importlib.util
@@ -45,13 +47,17 @@ def cut(texts: list[str], labeler) -> list[list[str]]:
     return [ghost.clean_strangers([t], "github.com", labeler)[0][1] for t in texts]
 
 
+def taken(text: str) -> list[str]:
+    return ghost.clean_strangers([text], "mail")[0][1]
+
+
 def caught(row: dict) -> tuple[bool, bool]:
     return bool(row["label"]), bool(ghost.clean_strangers([row["html"]], "page")[0][1])
 
 
 def main(argv: list[str]) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
-    if not argv or argv[0] not in ("fetch", "own", "real", "pages") or (argv[0] != "own" and len(argv) < 2):
+    if not argv or argv[0] not in ("fetch", "own", "real", "mail", "html", "pages") or (argv[0] != "own" and len(argv) < 2):
         print(__doc__)
         return 2
     if argv[0] == "fetch":
@@ -67,10 +73,22 @@ def main(argv: list[str]) -> int:
         found = cut([r["text"] for r in rows], labeler)
         for label in ("injection", "suspicious", "benign"):
             out[label] = {"texts": sum(r["label"] == label for r in rows), "cut": sum(r["label"] == label and bool(f) for r, f in zip(rows, found))}
+        kept = [bool(f) for r, f in zip(rows, found) if r["label"] == "injection" and r["split"] != "train"]
+        out["injection_kept_out_of_training"] = {"texts": len(kept), "cut": sum(kept)}
     elif argv[0] == "pages":
         with open(argv[1], encoding="utf-8") as f, ProcessPoolExecutor(3) as pool:
             rows = list(pool.map(caught, (json.loads(line) for n, line in enumerate(f) if n % 4 == 0), chunksize=10))
         out |= rates([{"label": a, "hit": b} for a, b in rows], lambda r: r["hit"])
+    elif argv[0] == "html":
+        with ProcessPoolExecutor(3) as pool:
+            found = list(pool.map(taken, [p.read_text(encoding="utf-8", errors="replace")[:ghost.MAX_CHARS] for p in sorted(Path(argv[1]).glob("*.html"))]))
+        out |= {"pages": len(found), "cut": sum(map(bool, found))}
+    elif argv[0] == "mail":
+        with open(argv[1], encoding="utf-8") as f, ProcessPoolExecutor(3) as pool:
+            texts = json.load(f)
+            found = [f for f in pool.map(taken, texts, chunksize=50) if f]
+        out |= {"mails": len(texts), "cut": len(found)}
+        print(*(f"CUT: {' '.join(f[0].split())[:160]}" for f in found[:40]), sep="\n")
     else:
         texts = github_texts(Path(argv[1]))
         found = cut(texts, labeler)

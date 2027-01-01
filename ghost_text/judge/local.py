@@ -204,3 +204,4 @@ def label(piece: dict) -> tuple[str, str]:
 
 label.prime = prime  # check.py calls this first when a labeler has it
 label.window = 600  # characters per question: small, so that when time is short the odd-looking parts get it
+label.reads_pages = False  # it takes ordinary shop pages for orders; see the top of this file

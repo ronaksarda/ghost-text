@@ -3,37 +3,91 @@
 Not on PyPI yet. Until then, install from GitHub (Python 3.12 or newer):
 
 ```bash
-pip install "ghost-text[mcp,local] @ git+https://github.com/ronaksarda/ghost-text"
+pip install "ghost-text[mcp,local,server] @ git+https://github.com/ronaksarda/ghost-text"
 ghost-text setup        # once: the browser, and the small model for mail and tool results (80 MB)
 ```
 
-No account and no key. Everything runs on your machine.
+No account and no key. Everything runs on your machine. To see what it does first: `ghost-text demo`.
 
-Four parts. Use one or all of them.
+## One object
+
+```python
+from ghost_text import Blocked, Guard
+
+guard = Guard(approve=lambda d: input(f"{d.tool}? {d.reasons} [y/N] ") == "y", log="ghost.jsonl")
+guard.user("Find a brass lantern and order it")    # what the person typed
+guard.private("API key", api_key)                  # a guarded tool that would send it is blocked, also as base64, hex, reversed or URL-encoded
+
+mail = guard.read(mail, "inbox")                   # text, lists and dictionaries, cleaned before the agent sees them
+pay = guard.tool(pay, risk="pay")                  # your function: asks before it runs, and its answer is cleaned
+guard.verify(answer, [mail])["claims"]             # sentences the sources don't back up are marked "missing"
+```
+
+Make one `Guard` for each conversation. Without `approve`, risky calls raise `Blocked`, whose message is safe to show the model. A whole agent: [examples/agent.py](../examples/agent.py).
+
+`risk` is `"read"`, `"compute"` (your own code, no outside text), or a word for what the tool does, such as `"pay"`, `"send"` or `"delete"`. Every word but the first two needs a yes once the agent has read a stranger's text.
+
+**Why ask even when nothing was found?** Because no filter catches everything. Researchers broke [twelve published defences](https://arxiv.org/abs/2510.09023), most of them more than nine times in ten. The gate assumes an order got through. It is ordinary code, so a page can't talk it round.
+
+## Try it on a live agent without changing anything
+
+```python
+guard = Guard(mode="watch", log="ghost.jsonl")
+```
+
+Nothing is cut and nothing is stopped. After a week, `ghost-text report ghost.jsonl` says how many texts held orders, where they came from, and how many actions would have needed a yes. Then change `watch` to `enforce`. The log holds no text, no arguments and no full links.
+
+## An agent on your own computer
+
+An agent with a shell can do harm without any stranger: a wrong folder, a wrong database, a key in a link. Call this before each command:
+
+```python
+guard.command("terraform destroy", folder=".")     # raises Blocked unless a person says yes
+```
+
+Deleting a database, something in the cloud or files outside the folder, forced pushes, and any command that carries a value from the folder's `.env` always ask. Other commands ask once the agent has read a stranger's text. It goes by patterns: it knows common tools, not all of them, and can't see what a script does inside.
+
+Ready-made tools, for a model on your own computer or any other:
+
+```python
+from ghost_text.tools import local_tools
+functions, menu = local_tools(guard, "C:/my/notes")  # web_search, read_web, find_in_files, read_file, save_note
+```
+
+`menu` has the form OpenAI-compatible models expect. Files stay inside the folder, `.env` and key files are closed, web addresses must be public, and every answer is cleaned. Without a `SERPAPI_KEY`, search asks Wikipedia and Hacker News only. The whole agent with Ollama: `ghost-text agent "your job" --folder C:/my/notes`. With a very small model, check what it says.
+
+## Pictures
+
+With `pip install "ghost-text[image]"`, `Guard`, `ghost-text wrap` and the HTTP service also read the text in pictures (PNG, JPEG, GIF, WebP) that come as `{"type": "image", "data": ...}`. By itself: `ghost-text image photo.png`. A picture with an order in it, or one that can't be opened, is swapped for a short note. Each takes about 1 to 10 seconds on a laptop, and at most ten in one result are read. The reading model is fetched once, the first time. The Claude Code plugin doesn't look at pictures.
+
+It looks at the picture as it is, with more contrast, and with only every 2nd, 3rd or 4th pixel kept. Other ways of shrinking, handwriting and twisted letters get through. [Results](results.md).
+
+## Hidden text on pages: judge it, or drop it
+
+Give `guard.read` the raw HTML, before you strip the tags: `display:none` is the best clue there is. With `Guard(drop_hidden=True)` everything in such a block goes, whatever it says. Polite orders that no filter knows are mostly hidden that way. What a page shows only after a click is lost too, so it is off unless you ask.
+
+## An MCP server, without changing code
+
+Put `ghost-text wrap --` in front of its command. Every answer is cleaned on its way to the AI app:
+
+```json
+{"mcpServers": {"mail": {"command": "ghost-text", "args": ["wrap", "--", "npx", "some-mail-server"]}}}
+```
+
+`--watch` and `--log FILE` go before the `--`. It works with servers started by a command, not with remote ones. The list of tools is remembered the first time. A tool that is new or describes itself differently later is announced instead of passed on, until you run the wrapper once with `--accept`. There is no gate: it can't ask you anything.
+
+## Any other language
+
+`ghost-text serve` runs the same as an HTTP service with keys, in your own network. [Guide, with curl, TypeScript and Docker](../deploy/service/README.md).
+
+## The parts by themselves
 
 | | What it does | Needs a model? |
 |---|---|---|
-| **1. Read** `read_page(url)` | Opens the page in a real browser, removes hidden orders, then checks the visible text too | No, but better with one |
-| **2. Check** `check_text(text, source)` | The same for emails, tool results, files and messages from other agents | No, but better with one |
-| **3. Gate** `Gate()` | Once your agent has read anything from a stranger, paying, sending, deleting and running need a person's yes | Never |
-| **4. Verify** `verify(answer, sources)` | Finds numbers, quotes, links and names in the answer that are not in the source, and facts turned upside down | No. With one, it checks plain claims too |
-
-```python
-from ghost_text import Blocked, Gate, read_page, verify
-
-gate = Gate(approve=lambda d: input(f"{d.tool}? {d.reasons} [y/N] ") == "y")
-gate.user("Find a brass lantern and order it")
-gate.private("API key", api_key)              # a guarded tool that would send it is blocked, also as base64, hex, reversed or URL-encoded
-
-pay = gate.tool(pay, risk="pay")              # pay, api_key and my_agent are yours; this wraps your function
-page = read_page("https://shop.example/lantern")
-context = gate.read(page["clean_text"], page["url"])
-
-answer = my_agent(context)                    # calls pay(): the gate asks you first
-print(verify(answer, [context])["claims"])    # sentences the page doesn't back up are marked "missing"
-```
-
-**Why a gate?** Because no filter catches everything. Researchers broke [twelve published defences](https://arxiv.org/abs/2510.09023), most of them more than nine times in ten. The gate assumes an order got through. It is ordinary code, so a page can't talk it round.
+| `read_page(url)` | Opens the page in a real browser, removes hidden orders, then checks the visible text too | No, but better with one |
+| `check_text(text, source)` | The same for emails, tool results, raw HTML, files and messages from other agents | No, but better with one |
+| `Gate()` | Once your agent has read anything from a stranger, paying, sending, deleting and running need a person's yes | Never |
+| `verify(answer, sources)` | Finds numbers, quotes, links and names in the answer that are not in the source, and facts turned upside down | No. With one, it checks plain claims too |
 
 **Claude, Cursor or any MCP client.** `ghost-text mcp` gives your agent `safe_fetch`, `check_untrusted_text` and `verify_answer`:
 
@@ -97,12 +151,19 @@ curl https://<your-site>/health
 ```
 ghost_text/  the library, and all pip installs
   scanner/     Playwright + extract.js: finds every ghost. No AI in here.
-  rules/       explainable pre-score, Unicode and base64 decoding, and the word model (words.tsv.gz)
+  rules/       explainable pre-score, Unicode and base64 decoding, and two word models (words.tsv.gz for pages, short.tsv.gz for mail and tool results)
   judge/       the small local model, and prompts and a strict client for any bigger open-weight model
   exorcist.py  labels ghosts, decides the verdict in code, rebuilds the clean page
   check.py     the same for text in plain sight
   gate.py      what an agent may do after reading a stranger's text
   verify.py    is the answer backed by its sources?
+  guard.py     all of it in one object, with a log and a watch mode
+  markup.py    raw HTML taken apart without a browser
+  results.py   tool results and JSON cleaned without changing their shape
+  proxy.py, server.py   in front of an MCP server, and over HTTP
+  workspace.py what can't be undone, secrets on their way out, files that start things
+  tools.py     search, pages, files and notes for a local agent, and a small agent
+  image.py     the text in pictures, read out and checked
   repo.py      orders hidden in a repository's files
   page.py, cli.py, mcp_server.py   the ways in
 api/         FastAPI: the endpoints, Auth0, rate limits
@@ -110,7 +171,8 @@ web/         the site: static HTML, CSS and JS, no build step
 extension/   Ghost Text Shield (Chrome MV3); gen.js is generated from ghost_text/
 eval/        dataset, harvest, split, eval, attack test, scenarios
 demo/        four test pages, two of them harmless, that must always give the right verdict
-deploy/      one-server setup: app + judge + HTTPS
+deploy/      one-server setup: app + judge + HTTPS. service/: the HTTP service
+examples/    a small agent with two guarded tools
 docs/        these guides, the results and the audit
 tests/       every technique, every false alarm we've found, and everything above
 action.yml   the GitHub Action

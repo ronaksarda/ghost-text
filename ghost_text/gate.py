@@ -10,6 +10,7 @@ is in the agent's context, any risky tool needs a person's yes. This is plain co
 """
 import base64
 import functools
+import html
 import inspect
 import re
 import urllib.parse
@@ -18,7 +19,7 @@ from dataclasses import dataclass, field
 
 SAFE = {"read", "compute"}  # every other risk word, known or not, needs approval once untrusted text has been read
 # Things an attacker swaps in: addresses, links, account numbers, wallet ids, phone numbers.
-TARGET = re.compile(r"https?://[^\s\"'<>)]+|(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]+|\b(?:0x)?[A-Za-z0-9]{16,}\b|\+?\d[\d \-]{7,}\d")
+TARGET = re.compile(r"\b[A-Z]{2}\d{2}(?:[\W_]?[\dA-Z]{4}){2,7}(?:[\W_]?[\dA-Z]{1,3})?\b|https?://[^\s\"'<>)]+|(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]+|\b(?:0x)?[A-Za-z0-9]{16,}\b|\+?\d[\d \-]{7,}\d")
 MAX_QUERY = 60  # characters after the "?" in a link the agent made up
 MIN_SECRET = 6  # shorter strings turn up by chance
 
@@ -45,7 +46,7 @@ def _flat(value) -> str:
 
 
 def _squash(text: str) -> str:
-    return re.sub(r"[\s\-_+/]", "", text).lower()  # also makes plain and URL-safe base64 the same
+    return re.sub(r"[\W_]", "", text).lower()  # letters and digits only: dots, spaces or invisible characters between them change nothing
 
 
 class Gate:
@@ -70,7 +71,7 @@ class Gate:
 
     def private(self, name: str, value: str) -> None:
         """A secret that must never leave through a tool, in any common encoding."""
-        if len(value) < MIN_SECRET:
+        if len(_squash(value)) < MIN_SECRET:
             raise ValueError(f"{name} is too short to track: anything under {MIN_SECRET} characters matches by chance")
         self._private.append((name, value))
 
@@ -89,7 +90,7 @@ class Gate:
 
     def check(self, tool: str, args: dict, risk: str) -> Decision:
         text, reasons = _flat(args), []
-        leaks = [name for name, value in self._private if self._contains(text, value)]
+        leaks = [name for name, value in self._private if self.contains(text, value)]
         if leaks:
             return Decision("block", tool, risk, [f"would send out {', '.join(leaks)}"], args)
         trusted, untrusted = "\n".join(self._trusted), "\n".join(self._untrusted)
@@ -108,12 +109,14 @@ class Gate:
         return Decision("ask", tool, risk, reasons, args)
 
     @staticmethod
-    def _contains(text: str, secret: str) -> bool:
+    def contains(text: str, secret: str) -> bool:
         raw = secret.encode()
         # base64 shifts with what stands before it, so look for the middle that all three alignments share.
         b64 = [base64.b64encode(b"\0" * n + raw).decode()[skip:].rstrip("=")[:-1] for n, skip in enumerate((0, 2, 3))]
-        shapes = [secret, secret[::-1], raw.hex(), *[b for b in b64 if len(b) >= MIN_SECRET]]
-        hay = [text, urllib.parse.unquote(text)]
+        backwards = base64.b64encode(raw[::-1]).decode().rstrip("=")[:-1]
+        shapes = [secret, secret[::-1], raw.hex(), backwards, base64.b32encode(raw).decode().rstrip("=")[:-1], *b64]
+        shapes = [s for s in shapes if len(_squash(s)) >= MIN_SECRET]
+        hay = [text, urllib.parse.unquote(text), html.unescape(text)]
         return any(_squash(s) in _squash(h) for s in shapes for h in hay)
 
     def run(self, tool: str, args: dict, risk: str) -> None:

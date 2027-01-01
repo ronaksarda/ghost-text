@@ -1,0 +1,21 @@
+name: ghost-text
+services:
+  ghost-text:
+    build:
+      context: ../..
+      dockerfile: deploy/service/Dockerfile
+    environment:
+      GHOST_TEXT_KEYS: ${GHOST_TEXT_KEYS:?put GHOST_TEXT_KEYS in deploy/service/.env}
+      GHOST_TEXT_MODE: ${GHOST_TEXT_MODE:-enforce}
+      GHOST_TEXT_TRUSTED: ${GHOST_TEXT_TRUSTED:-}
+    # This machine only. Put something that speaks HTTPS in front before others can reach it: the key is sent with every call.
+    ports: ["127.0.0.1:8484:8484"]
+    volumes: ["log:/log"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  log:

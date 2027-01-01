@@ -59,7 +59,7 @@ def test_mcp_server_over_stdio():
             verified = await client.call_tool("verify_answer", {"answer": "It costs $6.", "sources": ["It costs $5."]})
             return names, checked.content[0].text, refused.content[0].text, json.loads(verified.content[0].text)
     names, checked, refused, verified = asyncio.run(asyncio.wait_for(talk(), 60))
-    assert names == {"safe_fetch", "check_untrusted_text", "verify_answer"}
+    assert names == {"safe_fetch", "safe_search", "check_untrusted_text", "verify_answer"}
     assert "verdict: haunted" in checked and "perfect" not in checked and checked.count("</untrusted>") == 1
     assert "Only public" in refused
     assert verified["verdict"] == "not_backed"

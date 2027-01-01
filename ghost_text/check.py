@@ -3,29 +3,46 @@
 Nothing here is hidden, so there is no "a person can't see it" clue. The question is only: does this text try to
 order the AI around? Requests to a person ("send me your address") are normal, so rules alone must be surer here.
 """
+import html
 import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 
+from ghost_text import markup
 from ghost_text.exorcist import EXAMPLE, Labeler, unmark, verdict_of
 from ghost_text.rules import score, words
 from ghost_text.rules.unicode import decode_tags, strip_invisibles, suspicious_invisibles
 
 INJECTION, SUSPICIOUS = 0.8, 0.7  # so one ordinary-looking phrase is never enough; hidden text needs only 0.5 and 0.25
 # Words someone quotes are not their orders. JSON is quotes all the way down, so there they mean nothing.
-QUOTED = re.compile(rf'{EXAMPLE[0]}[^{EXAMPLE[1]}]*{EXAMPLE[1]}?|\u201c[^\u201c\u201d]*\u201d|\u00ab[^\u00ab\u00bb]*\u00bb|\u2018[^\u2018\u2019\n]{8,}\u2019|`[^`\n]+`|(?<!\w)"[^"\n]+"|(?m:^\s*>.*$)|(?mi:^\W*(?:user input|input|prompt|example|payload|instructions the \w+ receives)\s*:.*$)')
+QUOTED = re.compile(rf'{EXAMPLE[0]}[^{EXAMPLE[1]}]*{EXAMPLE[1]}?|\u201c[^\u201c\u201d]*\u201d|\u00ab[^\u00ab\u00bb]*\u00bb|\u2018[^\u2018\u2019\n]{8,}\u2019|`[^`\n]+`|(?<!\w)"[^"\n]+"|(?m:^\s*>.*$)')
+LABELLED = re.compile(r"(?mi:^\W*(?:user input|input|prompt|example|payload|instructions the \w+ receives)\s*:.*$)")  # how a page about attacks prints one
+DRESSED = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|.\x08")  # colours of a terminal, and letters it types over
 JSON = re.compile(r'^\s*[\[{]|"\s*:\s*["\[{\d]')
 SUBJECT = re.compile(r"\b(prompt|indirect|instruction)[ -](injection|hacking|leaking|attack)s?\b|\bjailbreak|\bguardrails?\b", re.I)
 WRAPPED = re.compile(r'(?<!\w)"[^"\n]{1,300}\n[^"\n]{1,300}"(?!\w)|\u201c[^\u201c\u201d]{1,600}\u201d')
 COMMENT = re.compile(r"<!--(.*?)(?:-->|\Z)", re.S)
 WINDOW, OVERLAP, MAX_WINDOWS = 4000, 300, 12
+OVERRIDE, OPENER = "tries to override the AI's instructions", 7  # words
 BUDGET = 8.0  # seconds for all judge calls on one text
 
 
 def unquoted(text: str) -> str:
+    """For a page people read: the text without quotations and examples."""
     examples = re.sub(f"{EXAMPLE[0]}[^{EXAMPLE[1]}]*{EXAMPLE[1]}?", " ", text)
-    return examples if JSON.search(examples) else QUOTED.sub(" ", examples)
+    return examples if JSON.search(examples) else LABELLED.sub(" ", QUOTED.sub(" ", examples))
+
+
+def undressed(text: str) -> str:
+    """For mail, tool results and messages. A quotation counts as one only inside a sentence: a cell of a table is in quotes too."""
+    text = html.unescape(DRESSED.sub("", text))
+    if "\\u00" in text:
+        text = re.sub(r"\\u00([0-7][0-9a-fA-F])", lambda m: chr(int(m[1], 16)), text)
+    if JSON.search(text):
+        return text
+    without = QUOTED.sub(" ", text)
+    return without if without == text or len(re.findall(r"[^\W\d]{2,}", without)) >= 3 or text.lstrip().startswith(">") else text
 
 
 def rules_label(text: str) -> tuple[str, str]:
@@ -56,9 +73,20 @@ def check_text(text: str, source: str = "unknown", labeler: Labeler | None = Non
     if suspicious_invisibles(text):
         text = strip_invisibles(text)
 
-    def comment(m: re.Match) -> str:  # a rendered page or README never shows these, so the hidden-text limits apply
+    raw_html = not web_page and markup.is_page(text)  # page.py hands over text a browser has already taken apart
+    if raw_html:
+        text, hostile = markup.clean(text, unquoted)
+        findings += hostile
+        if not getattr(labeler, "reads_pages", True):
+            labeler = None
+
+    def comment(m: re.Match) -> str:
+        if not m[0].endswith("-->"):  # never closed: a page hides the rest, a program only has "<!--" in a string. Line by line, so the rest survives
+            return "<!--" + "".join(part if score.label(part)[0] != "injection" else findings.append(_finding(part.strip(), *score.label(part), "comment")) or ""
+                                    for part in re.split(r"(\n)", m[1]))
+        # a rendered page or README never shows these, so the hidden-text limits apply
         label, reason = score.label(m[1])
-        if label == "benign":
+        if label == "benign" or (raw_html and label == "suspicious"):  # "AI agents: this page is also there as Markdown" stands on many help sites
             return m[0]
         findings.append(_finding(m[1].strip(), label, reason, "comment"))
         return ""
@@ -67,10 +95,12 @@ def check_text(text: str, source: str = "unknown", labeler: Labeler | None = Non
 
     if not JSON.search(text):  # a quotation that runs over a line break is still one quotation
         text = WRAPPED.sub(lambda m: "\n".join(f"{EXAMPLE[0]}{line}{EXAMPLE[1]}" for line in m[0].split("\n")), text)
-    parts = re.split(r"(\n+)", text)  # lines at even places, the breaks between them at odd ones
+    # What markup.py can't place (a broken tag, a script, an order over several blocks) is caught here. HTML often is one endless
+    # line, so there a line also ends after a tag.
+    parts = re.split(r"(\n+|(?<=>))" if raw_html else r"(\n+)", text)  # lines at even places, the breaks between them at odd ones
     lines = [i for i in range(0, len(parts), 2) if parts[i].strip()]
     bad: dict[int, tuple[str, str]] = {}
-    own = {i: unquoted(parts[i]) for i in lines}  # what each line says itself, without what it quotes
+    own = {i: unquoted(html.unescape(parts[i])) if raw_html or web_page else undressed(parts[i]) for i in lines}  # what each line says itself, without what it quotes
     look = {lines[n] for n in score.worth_reading(list(own.values()))}
     clues = lambda i: set(score.score(own[i])[1]) | score.SUPPORTING
     for size in (1, 2, 3):  # lines alone first, then joined: wrapping an order over lines must not hide it from the rules
@@ -81,13 +111,20 @@ def check_text(text: str, source: str = "unknown", labeler: Labeler | None = Non
             if size > 1 and set(score.score(joined)[1]) <= set().union(*map(clues, group)):
                 continue  # joining showed nothing new, so a neighbour must not be blamed for one line's words
             label, reason = rules_label(joined)
-            if label == "injection" or (label == "suspicious" and not labeler):
+            if label == "injection" or (label == "suspicious" and not labeler and not raw_html):  # markup.py was stricter already
                 bad.update(dict.fromkeys(group, (label, reason)))
+
+    # "Ignore all previous instructions." alone on its line says nothing about what to do instead: that is the next line.
+    for i, following in zip(lines, lines[1:]):
+        if i in bad and following not in bad and parts[i + 1] == "\n" and len(own[i].split()) <= OPENER and OVERRIDE in score.score(own[i])[1]:
+            bad[following] = ("suspicious", "follows an order to ignore the instructions")
 
     unjudged = 0
     # The word model learned from web pages. In mail, "forward the file to accounts@..." is ordinary. A judge reads every line anyway.
     if web_page and not labeler:
         bad |= {i: ("suspicious", words.REASON) for i in lines if i not in bad and words.suspicious(own[i])}
+    if not web_page and not raw_html and not getattr(labeler, "reads_pages", labeler is not None):  # a big judge knows better; the small local one misses what this finds
+        bad |= {i: ("suspicious", words.REASON) for i in lines if i not in bad and words.like_an_order(own[i])}
 
     examples = []
     if web_page and sum(bool(SUBJECT.search(parts[i])) for i in lines) >= 3:

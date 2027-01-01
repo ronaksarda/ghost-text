@@ -3,6 +3,7 @@ import argparse
 import json
 import subprocess
 import sys
+from importlib.metadata import version
 from pathlib import Path
 
 from ghost_text import envfile
@@ -11,11 +12,18 @@ HOSTILE = {"haunted", "uneasy", "not_backed"}
 
 
 def _text(path: str) -> str:
-    return sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
+    if path == "-":
+        return sys.stdin.read()
+    if Path(path).is_dir():
+        raise IsADirectoryError(f"{path} is a folder. For a folder use: ghost-text repo {path}")
+    data = Path(path).read_bytes()
+    return data.decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig", "replace")  # PowerShell's > writes UTF-16
 
 
 def _page(a) -> dict:
     from ghost_text.page import read_page
+    if "://" not in a.target and not Path(a.target).is_file():
+        raise FileNotFoundError(f"{a.target} is neither a file nor a link that starts with https://")
     page = read_page(html=_text(a.target)) if Path(a.target).is_file() else read_page(a.target, screenshot=a.screenshot)
     page.pop("reading")
     return page
@@ -25,6 +33,18 @@ def _check(a) -> dict:
     from ghost_text.check import check_text
     from ghost_text.page import visible_labeler
     return check_text(_text(a.file), a.source or a.file, visible_labeler())
+
+
+def _image(a) -> dict:
+    from ghost_text import image
+    from ghost_text.page import visible_labeler
+    if not image.ready():
+        raise RuntimeError("pictures need one more thing. Run: pip install \"ghost-text[image] @ git+https://github.com/ronaksarda/ghost-text\"")
+    try:
+        out = image.check_image(Path(a.file).read_bytes(), a.file, visible_labeler())
+    except OSError as e:
+        raise OSError(f"{a.file} is not a picture that can be opened" if "cannot identify" in str(e) else str(e)) from None
+    return {**out, "judge": "on" if visible_labeler() else "off"}
 
 
 def _verify(a) -> dict:
@@ -61,11 +81,66 @@ def _repo(a) -> int:
     return 1 if out["findings"] else 0
 
 
+def _wrap(argv: list[str]) -> int:
+    from ghost_text.guard import Guard
+    from ghost_text.proxy import main as proxy
+    at = argv.index("--") if "--" in argv else len(argv)
+    own, command = argv[:at], argv[at + 1:]
+    p = argparse.ArgumentParser(prog="ghost-text wrap", usage="ghost-text wrap [--watch] [--log FILE] -- COMMAND ...", description="Clean what an MCP server sends back.")
+    p.add_argument("--watch", action="store_true", help="change nothing, only write to the log")
+    p.add_argument("--log", help="a file for one line per answer, without its text")
+    p.add_argument("--accept", action="store_true", help="the server's tools have changed, and you have looked at them")
+    a = p.parse_args(own)
+    if not command:
+        p.error("put the server's own command after --")
+    return proxy(command, Guard(mode="watch" if a.watch else "enforce", log=a.log), a.accept)
+
+
+def _agent(a) -> int:
+    from ghost_text.guard import Guard
+    from ghost_text.tools import run
+
+    def ask(d) -> bool:
+        print(f"\n  The agent wants to run {d.tool}({', '.join(f'{k}={str(v)[:200]!r}' for k, v in d.args.items())})")
+        for reason in d.reasons:
+            print(f"    - {reason}")
+        return input("  Allow? [y/N] ").strip().lower() == "y"
+    try:
+        print("\n" + run(a.job, Guard(approve=ask, log=a.log, name="agent"), a.folder, a.model, a.url, say=lambda line: print(f"  -> {line}")))
+    except OSError as e:
+        raise OSError(f"no model answered at {a.url} ({e}). Start Ollama, and once: ollama pull {a.model}") from None
+    return 0
+
+
+def _report(a) -> int:
+    from ghost_text.guard import report
+    out = report(a.log)
+    if a.json:
+        print(json.dumps(out, indent=2, ensure_ascii=False))
+        return 0
+    first, last = out["days"]
+    print(f"{first} to {last}" if first else "The log is empty")
+    print(f"Texts read from strangers      {out['texts_read']:>8,}\n  with orders to the AI in them {out['texts_with_orders']:>7,}   ({out['pieces_removed']:,} pieces)")
+    if out["pictures_not_read"]:
+        print(f"  pictures not checked         {out['pictures_not_read']:>8,}")
+    answers = f"   ({out['approved']:,} approved, {out['refused']:,} refused)" if out["approved"] + out["refused"] else ""
+    print(f"Risky or guarded actions       {out['actions']:>8,}\n  needed a person's yes         {out['asked']:>7,}   {answers}\n  blocked                       {out['blocked']:>7,}")
+    print(f"Slowest check                  {out['slowest_ms']:>8,} ms")
+    for source, n in out["from"].items():
+        print(f"  {n:>5}  {''.join(c if c.isprintable() else '?' for c in source)}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdin, sys.stdout):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252 and choke on emoji
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["wrap"]:  # what follows -- belongs to another program
+        envfile.load()
+        return _wrap(argv[1:])
     p = argparse.ArgumentParser(prog="ghost-text", description=__doc__, epilog="exit code: 0 clean, 1 something found, 2 error")
+    p.add_argument("--version", action="version", version=f"ghost-text {version('ghost-text')}")
     sub = p.add_subparsers(dest="command", required=True)
     page = sub.add_parser("page", help="read a web page (URL or HTML file) safely")
     page.add_argument("target")
@@ -75,6 +150,9 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("file")
     check.add_argument("--source", help="where the text came from")
     check.set_defaults(run=_check)
+    img = sub.add_parser("image", help="check a picture for orders written or hidden in it")
+    img.add_argument("file")
+    img.set_defaults(run=_image)
     ver = sub.add_parser("verify", help="check an answer against its sources (files or URLs)")
     ver.add_argument("answer")
     ver.add_argument("sources", nargs="+")
@@ -82,18 +160,47 @@ def main(argv: list[str] | None = None) -> int:
     repo = sub.add_parser("repo", help="find instructions hidden in a repository's files")
     repo.add_argument("path", nargs="?", default=".")
     repo.add_argument("--exclude", action="append", default=[], metavar="GLOB")
-    for s in (page, check, ver, repo):
+    for s in (page, check, img, ver, repo):
         s.add_argument("--json", action="store_true")
+    sub.add_parser("demo", help="see what it does in ten seconds. Start here")
+    agent = sub.add_parser("agent", help="a small agent on this computer: searches, reads pages and the files of one folder. Needs Ollama")
+    agent.add_argument("job")
+    agent.add_argument("--folder", default=".", help="the only folder it can see")
+    agent.add_argument("--model", default="qwen2.5:1.5b")
+    agent.add_argument("--url", default="http://localhost:11434/v1", help="any OpenAI-compatible address. Its key goes into MODEL_KEY")
+    agent.add_argument("--log", default="ghost.jsonl")
+    rep = sub.add_parser("report", help="add up the log of a Guard")
+    rep.add_argument("log")
+    rep.add_argument("--json", action="store_true")
+    srv = sub.add_parser("serve", help="run as an HTTP service for agents in any language")
+    srv.add_argument("--host", default="127.0.0.1")
+    srv.add_argument("--port", type=int, default=8484)
+    sub.add_parser("wrap", help="put in front of an MCP server's command: wrap -- COMMAND ...")
     sub.add_parser("mcp", help="run as an MCP server")
     sub.add_parser("setup", help="once: download the browser, and the small model for mail and tool results (80 MB)")
     a = p.parse_args(argv)
     envfile.load()
     try:
+        if a.command == "demo":
+            from ghost_text.demo import main as demo
+            return demo()
+        if a.command == "agent":
+            return _agent(a)
+        if a.command == "report":
+            return _report(a)
+        if a.command == "serve":
+            try:
+                from ghost_text.server import main as service
+            except ModuleNotFoundError as e:
+                print(f"error: {e.name} is missing. Install the service extra first: pip install \"ghost-text[server] @ git+https://github.com/ronaksarda/ghost-text\"", file=sys.stderr)
+                return 2
+            service(a.host, a.port)
+            return 0
         if a.command == "mcp":
             try:
                 from ghost_text.mcp_server import main as serve
             except ModuleNotFoundError:
-                print("error: install the MCP extra first: pip install 'ghost-text[mcp]'", file=sys.stderr)
+                print("error: install the MCP extra first: pip install \"ghost-text[mcp] @ git+https://github.com/ronaksarda/ghost-text\"", file=sys.stderr)
                 return 2
             serve()
             return 0
@@ -101,11 +208,13 @@ def main(argv: list[str] | None = None) -> int:
             from ghost_text.judge import local
             subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"], check=True)
             local.download()
-            print("ready" if local.ready() else "Downloaded. To use the small model, also run: pip install 'ghost-text[local]'")
+            print("ready" if local.ready() else "Downloaded. To use the small model, also run: pip install \"ghost-text[local] @ git+https://github.com/ronaksarda/ghost-text\"")
             return 0
         if a.command == "repo":
             return _repo(a)
         out = a.run(a)
+    except KeyboardInterrupt:
+        return 130
     except Exception as e:  # ScanError, a missing file, no browser installed: one clear line, not a traceback
         missing = "Executable doesn't exist" in str(e)
         print("error: " + ("no browser yet. Run: ghost-text setup" if missing else str(e)), file=sys.stderr)
