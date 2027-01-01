@@ -43,7 +43,7 @@ On tests other people made, on an ordinary CPU, with no key:
 | Web pages opened with `ghost-text page`: [BrowseSafe-Bench](https://huggingface.co/datasets/perplexity-ai/browsesafe-bench), 3,680 pages | **F1 0.80**, 0.8% false alarms | F1 0.36 |
 | Short texts, with the optional model: [WAInjectBench](https://github.com/Norrrrrrr-lyn/WAInjectBench), 991 attacks | **27% caught**, 0.4% false alarms | 9% caught, 0.4% false alarms |
 
-F1 is one score from 0 to 1 for attacks caught and false alarms together. Read the fine print. The first score is flattered: we learned from that test's training pages, and before that it was 0.48. It is also the browser scanner's score, not the plugin's. The second needs the optional model; rules alone catch 0.3%. Inside the plugin, on raw HTML from the first test, rules alone catch 40%. On 838 real GitHub texts the plugin cut something harmless from 1, or from 7 with the optional model. [All results, including what we lose](https://github.com/ronaksarda/ghost-text/blob/main/docs/results.md).
+F1 is one score from 0 to 1 for attacks caught and false alarms together. Read the fine print. The first score is flattered: we learned from that test's training pages, and before that it was 0.48. It is also the browser scanner's score, not the plugin's. The second needs the optional model; rules alone catch 0.3%. Inside the plugin, on raw HTML from the first test, rules alone catch 40%. On 838 real GitHub texts the plugin cut something harmless from 1, or from 4 to 7 with the optional model. [All results, including what we lose](https://github.com/ronaksarda/ghost-text/blob/main/docs/results.md).
 
 ## What it can't do
 

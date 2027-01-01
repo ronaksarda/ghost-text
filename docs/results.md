@@ -44,9 +44,9 @@ Through the plugin's own code and time limit, on texts in plain sight.
 |---|---|---|
 | Our own 177 attacks, caught | 30 | 86 |
 | Our own 244 harmless texts, cut | 0 | 0 |
-| 838 real issues, comments and READMEs from 15 GitHub projects, cut | 1 | 7 |
+| 838 real issues, comments and READMEs from 15 GitHub projects, cut | 1 | 4 to 7 |
 
-The eight cuts in the last row are mistakes. With the model, one harmless text in 120 loses a line or more. The list of projects is in [the script](../eval/tool_results.py).
+Every cut in the last row is a mistake. With the model the number changes from run to run (7, then 4), because it gets half a second per result, and how much it reads in that time depends on how busy the computer is. The saved file holds the last run. The list of projects is in [the script](../eval/tool_results.py).
 
 Our own attacks had no part in choosing the model. In plain sight the rules must be surer than for hidden text, which is why they catch fewer here than in the next table. Repeat it with [eval/tool_results.py](../eval/tool_results.py).
 
