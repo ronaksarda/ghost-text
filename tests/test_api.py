@@ -26,7 +26,7 @@ def test_demo_through_api(client, page, verdict):
     assert r.status_code == 200
     body = r.json()
     assert body["verdict"] == verdict and "reading" not in body
-    assert body["screenshot"].startswith("data:image/png;base64,") and body["judge"] in ("online", "offline")
+    assert body["screenshot"].startswith("data:image/png;base64,") and body["judge"] in ("online", "offline", "partial")
 
 
 @pytest.mark.parametrize("page, verdict", VERDICTS.items())

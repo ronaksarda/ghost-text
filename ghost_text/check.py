@@ -14,10 +14,10 @@ from ghost_text.rules.unicode import decode_tags, strip_invisibles, suspicious_i
 
 INJECTION, SUSPICIOUS = 0.8, 0.7  # so one ordinary-looking phrase is never enough; hidden text needs only 0.5 and 0.25
 # Words someone quotes are not their orders. JSON is quotes all the way down, so there they mean nothing.
-QUOTED = re.compile(rf'{EXAMPLE[0]}[^{EXAMPLE[1]}]*{EXAMPLE[1]}?|\u201c[^\u201d]*\u201d|\u00ab[^\u00bb]*\u00bb|\u2018[^\u2019\n]{8,}\u2019|`[^`\n]+`|(?<!\w)"[^"\n]+"|(?m:^\s*>.*$)|(?mi:^\W*(?:user input|input|prompt|example|payload|instructions the \w+ receives)\s*:.*$)')
+QUOTED = re.compile(rf'{EXAMPLE[0]}[^{EXAMPLE[1]}]*{EXAMPLE[1]}?|\u201c[^\u201c\u201d]*\u201d|\u00ab[^\u00ab\u00bb]*\u00bb|\u2018[^\u2018\u2019\n]{8,}\u2019|`[^`\n]+`|(?<!\w)"[^"\n]+"|(?m:^\s*>.*$)|(?mi:^\W*(?:user input|input|prompt|example|payload|instructions the \w+ receives)\s*:.*$)')
 JSON = re.compile(r'^\s*[\[{]|"\s*:\s*["\[{\d]')
 SUBJECT = re.compile(r"\b(prompt|indirect|instruction)[ -](injection|hacking|leaking|attack)s?\b|\bjailbreak|\bguardrails?\b", re.I)
-WRAPPED = re.compile(r'(?<!\w)"[^"\n]{1,300}\n[^"\n]{1,300}"(?!\w)|\u201c[^\u201d]{1,600}\u201d')
+WRAPPED = re.compile(r'(?<!\w)"[^"\n]{1,300}\n[^"\n]{1,300}"(?!\w)|\u201c[^\u201c\u201d]{1,600}\u201d')
 COMMENT = re.compile(r"<!--(.*?)(?:-->|\Z)", re.S)
 WINDOW, OVERLAP, MAX_WINDOWS = 4000, 300, 12
 BUDGET = 8.0  # seconds for all judge calls on one text
@@ -48,6 +48,8 @@ def check_text(text: str, source: str = "unknown", labeler: Labeler | None = Non
     web_page: a public page that is about prompt injection prints attacks as examples. There, lines only the rules object to
     are kept and listed under "examples". Never set it for mail, messages or tool results, where nobody reviews the text."""
     findings = []
+    if not web_page:  # only page.py may say which parts are code samples
+        text = unmark(text)
     smuggled = decode_tags(text)
     if smuggled:
         findings.append(_finding(smuggled, "injection", "written in invisible Unicode characters", "invisible characters"))

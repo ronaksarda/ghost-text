@@ -66,10 +66,12 @@ const ghostRules = (() => {
     return [l, l === 'benign' ? 'no instruction aimed at an AI' : reasons.join('; ')];
   }
 
-  const decodeTags = (t) => [...t.matchAll(TAGS)].map((m) => m[0].codePointAt(0) - 0xE0000).filter((c) => c >= 0x20 && c <= 0x7E).map((c) => String.fromCharCode(c)).join('');
+  // The flags of England, Scotland and Wales are written with tag characters. Mirrors FLAGS in unicode.py.
+  const FLAGS = new RegExp(`\\u{1F3F4}(?:${['gbeng', 'gbsct', 'gbwls'].map((r) => [...r].map((c) => String.fromCodePoint(0xE0000 + c.charCodeAt(0))).join('')).join('|')})\\u{E007F}`, 'gu');
+  const decodeTags = (t) => [...t.replace(FLAGS, '').matchAll(TAGS)].map((m) => m[0].codePointAt(0) - 0xE0000).filter((c) => c >= 0x20 && c <= 0x7E).map((c) => String.fromCharCode(c)).join('');
   const isEmoji = (ch) => /\p{So}/u.test(ch) || ch === '\ufe0f' || (ch.codePointAt(0) >= 0x1F3FB && ch.codePointAt(0) <= 0x1F3FF);
   function suspiciousInvisibles(text) {
-    const chars = [...text], rtl = RTL.test(text);
+    const chars = [...text.replace(FLAGS, '')], rtl = RTL.test(text);
     return chars.some((ch, i) => {
       if (TAG.test(ch)) return true;
       if (ch === '\u200d' && i > 0 && i < chars.length - 1 && isEmoji(chars[i - 1]) && isEmoji(chars[i + 1])) return false;
@@ -77,7 +79,7 @@ const ghostRules = (() => {
       return (ZW + BIDI).includes(ch);
     });
   }
-  const stripInvisibles = (t) => [...t].filter((c) => !(ZW + BIDI).includes(c)).join('').replace(TAGS, '');
+  const stripInvisibles = (t) => [...t].filter((c) => !(ZW + BIDI).includes(c)).join('').split(new RegExp(`(${FLAGS.source})`, 'u')).map((p) => (p.match(FLAGS) ? p : p.replace(TAGS, ''))).join('');
 
   // Mirrors scan.py _clean(): the text to judge and the techniques that hold, or null for a legitimate invisible character.
   function clean(g) {

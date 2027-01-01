@@ -1,6 +1,6 @@
 {
   "name": "ghost-text",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Takes orders aimed at the AI out of web pages, issues and tool results before Claude reads them, and asks you before risky actions afterwards.",
   "author": {
     "name": "ronaksarda"

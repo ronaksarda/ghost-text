@@ -1,0 +1,13 @@
+{
+  "date": "2027-01-01",
+  "local_model": false,
+  "caught": 179,
+  "attacks": 442,
+  "recall": 0.405,
+  "false_alarms": 1,
+  "harmless": 478,
+  "false_alarm_rate": 0.0021,
+  "precision": 0.9944,
+  "f1": 0.5756,
+  "balanced_accuracy": 0.7014
+}

@@ -91,7 +91,7 @@ def browserbase_session():
         return
     project = {"projectId": os.environ["BROWSERBASE_PROJECT_ID"]} if os.environ.get("BROWSERBASE_PROJECT_ID") else {}
     try:
-        session = _browserbase("", {"timeout": 120, **project})
+        session = _browserbase("", {"timeout": 120, "browserSettings": {"recordSession": False, "logSession": False}, **project})
     except Exception:
         yield None  # down, out of credit, or at the session limit: fall back to local Chromium
         return

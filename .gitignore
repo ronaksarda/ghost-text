@@ -10,8 +10,8 @@ data/
 
 .vercel
 research/
-AGENTS.md
-CLAUDE.md
+/AGENTS.md
+/CLAUDE.md
 .claude/
 build/
 *.egg-info/

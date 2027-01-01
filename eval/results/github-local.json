@@ -1,0 +1,23 @@
+{
+  "date": "2027-01-01",
+  "local_model": true,
+  "repositories": [
+    "anthropics/claude-code",
+    "django/django",
+    "docker/compose",
+    "facebook/react",
+    "fastapi/fastapi",
+    "langchain-ai/langchain",
+    "microsoft/vscode",
+    "nodejs/node",
+    "numpy/numpy",
+    "openai/openai-python",
+    "pallets/flask",
+    "psf/requests",
+    "python/cpython",
+    "rust-lang/cargo",
+    "vercel/next.js"
+  ],
+  "texts": 838,
+  "cut": 4
+}

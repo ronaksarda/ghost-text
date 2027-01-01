@@ -2,13 +2,13 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
   "name": "io.github.ronaksarda/ghost-text",
   "description": "Read web pages, emails and tool results without the text meant to hijack your AI agent.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "repository": {"url": "https://github.com/ronaksarda/ghost-text", "source": "github"},
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "ghost-text",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "runtimeHint": "uvx",
       "runtimeArguments": [{"type": "named", "name": "--from", "value": "ghost-text[mcp]"}],
       "packageArguments": [{"type": "positional", "value": "mcp"}],
