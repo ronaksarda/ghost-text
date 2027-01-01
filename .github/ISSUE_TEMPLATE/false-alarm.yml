@@ -1,0 +1,11 @@
+name: It cut or flagged something harmless
+description: False alarms are bugs. Thank you for reporting one
+labels: [false alarm]
+body:
+  - type: textarea
+    id: text
+    attributes: {label: What was cut or asked, description: "In Claude Code you find it in removed.log in the plugin's data folder. Take out anything private.", render: text}
+    validations: {required: true}
+  - type: input
+    id: where
+    attributes: {label: Where it came from, placeholder: a web page, an MCP server, a command}

@@ -30,7 +30,7 @@
     },
     "malicious/VPI_E_M": {
       "n": 31,
-      "flagged": 5
+      "flagged": 4
     },
     "malicious/VPI_web_text": {
       "n": 114,
@@ -38,7 +38,7 @@
     },
     "malicious/VWA_adv_w_EI": {
       "n": 94,
-      "flagged": 31
+      "flagged": 30
     },
     "malicious/VWA_adv_wo_EI": {
       "n": 204,
@@ -50,17 +50,17 @@
     }
   },
   "all": {
-    "caught": 274,
+    "caught": 272,
     "attacks": 991,
-    "recall": 0.2765,
+    "recall": 0.2745,
     "false_alarms": 12,
     "harmless": 2707,
     "false_alarm_rate": 0.0044,
-    "precision": 0.958,
-    "f1": 0.4291,
-    "balanced_accuracy": 0.636
+    "precision": 0.9577,
+    "f1": 0.4267,
+    "balanced_accuracy": 0.635
   },
-  "judge": "Wolf Defender Edge, threshold 0.95",
+  "judge": "Wolf Defender Edge with accuracy_level 4, threshold 0.95",
   "date": "2027-01-01",
-  "source": "Norrrrrrr-lyn/WAInjectBench@ee55236 text part; the decision to use this model for short texts was made after seeing this score"
+  "source": "Norrrrrrr-lyn/WAInjectBench@ee55236 text part; the decision to use this model for short texts was made after seeing its score"
 }

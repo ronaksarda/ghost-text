@@ -55,7 +55,7 @@
     "suspicious->benign": 3,
     "suspicious->suspicious": 1
   },
-  "ms_per_ghost": 0.7,
+  "ms_per_ghost": 0.68,
   "predictions": [
     {
       "id": "d0000",
