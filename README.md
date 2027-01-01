@@ -71,9 +71,9 @@ The second line is optional. It downloads a small model (about 150 MB with its t
 | After such an order was found: deleting, pushing, publishing, installing, sending, reading secrets | Needs your yes, even with permission prompts switched off |
 | An address that came from a page and not from you | Needs your yes when a risky command uses it |
 
-**What it costs you.** On a five-year-old laptop: half a second for a command or a file, 1.5 to 2 seconds for a web page or an issue with the small model. Of 838 public GitHub issues, comments and READMEs, the rules cut something from 4, all for one reason that is now fixed. With the small model, 3 of 260 (2 of them the same reason).
+**What it costs you.** On a laptop with an Intel i7-1165G7: half a second for a command or a file, 1.5 to 2 seconds for a web page or an issue with the small model. Of 838 public GitHub issues, comments and READMEs, the rules cut something from 4, all for one reason that is now fixed. With the small model, 3 of 260 (2 of them the same reason).
 
-**What it can't do.** It can't clean the error text of a failed command, because Claude Code doesn't let a plugin change that. It doesn't see what Claude Code's built-in browser or other plugins do on their own. A polite order without trigger words still gets through. If the plugin breaks, it steps aside and your tools work as before; `errors.log` in its data folder says why. Nothing leaves your machine, and the session log holds no text, only hashes.
+**What it can't do.** It can't clean the error text of a failed command, because Claude Code doesn't let a plugin change that. It only sees the kinds of tools in the table. Web search is covered by the same code but hasn't been tried live. A polite order without trigger words still gets through. If the plugin breaks, it steps aside and your tools work as before; `errors.log` in its data folder says why. Nothing leaves your machine, and the session log holds no text, only hashes.
 
 ## For your agent
 
