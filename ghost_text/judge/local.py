@@ -26,6 +26,8 @@ WINDOW, OVERLAP = 512, 64  # tokens
 THRESHOLD = 0.95
 MAX_SCORES = 20_000
 _scores: dict[str, float] = {}  # a site repeats the same lines on every page
+_left_over: set[str] = set()
+BATCH = 600  # tokens per run, so the time limit is looked at about once a second even on a slow machine
 _one_at_a_time = threading.Lock()  # each run already uses every core
 
 
@@ -90,19 +92,25 @@ def _run(rows: list[list[int]]) -> list[float]:
 
 def prime(texts: list[str], budget: float) -> None:
     """Score many texts ahead of label(), most important first, until the time is up. A short text costs nearly as much
-    as thirty of them in one batch, so this is what makes a page affordable."""
-    started = time.monotonic()
+    as many of them in one batch, so this is what makes long input affordable. label() refuses what was left over."""
+    until, first = time.monotonic() + budget, True
     todo = [t for t in dict.fromkeys(texts) if t not in _scores]
-    for i in range(0, len(todo), 64):
-        rows = sorted(((w, t) for t in todo[i:i + 64] for w in _windows(t)), key=lambda r: len(r[0]))
+    _left_over.difference_update(todo)
+    while todo:
+        batch, size = [], 0
+        while todo and (not batch or size < BATCH):
+            batch += [(w, todo[0]) for w in _windows(todo[0])]
+            size = len(batch) * max(len(w) for w, _ in batch)
+            todo.pop(0)
         worst: dict[str, float] = {}
-        for j in range(0, len(rows), 16):
-            if time.monotonic() - started > budget:
+        for k in range(0, len(batch), 16):
+            if time.monotonic() > until and not first:  # the most suspicious part is always read
+                _left_over.update(todo, (t for _, t in batch))
                 return
-            batch = rows[j:j + 16]
             with _one_at_a_time:
-                found = _run([w for w, _ in batch])
-            for (_, t), s in zip(batch, found):
+                found = _run([w for w, _ in batch[k:k + 16]])
+            first = False
+            for (_, t), s in zip(batch[k:k + 16], found):
                 worst[t] = max(worst.get(t, 0.0), s)
         while len(_scores) > MAX_SCORES:
             _scores.pop(next(iter(_scores)), None)
@@ -111,6 +119,8 @@ def prime(texts: list[str], budget: float) -> None:
 
 def score(text: str) -> float:
     """0 to 1: the most order-like 512-token stretch of the text."""
+    if text in _left_over:
+        raise TimeoutError("no time left for this one")
     if text not in _scores:
         prime([text], float("inf"))
     return _scores[text]
@@ -126,4 +136,4 @@ def label(piece: dict) -> tuple[str, str]:
 
 
 label.prime = prime  # check.py calls this first when a labeler has it
-label.window = 1500  # characters per question: about one window of the model
+label.window = 600  # characters per question: small, so that when time is short the odd-looking parts get it

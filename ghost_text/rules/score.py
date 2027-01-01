@@ -1,6 +1,8 @@
 """Rule pre-score. Cheap and explainable; the open-weight judge refines it."""
 import base64
 import binascii
+import bisect
+import functools
 import re
 import unicodedata
 
@@ -114,6 +116,24 @@ def reported(sentence: str) -> bool:
 WINDOW, STEP = 80, 40  # words. Clues count together only when they stand together, not at two ends of a long article
 
 
+def worth_reading(lines: list[str]) -> set[int]:
+    """Numbers of the lines in which some rule could fire, alone or wrapped over a break. One pass over the whole text, so
+    that only these few need the line-by-line work."""
+    plains, found = [plain(line) for line in lines], set()
+    for gap in (" ", " . "):  # wrapped over two lines, or at the start of one
+        starts, at = [], 0
+        for text in plains:
+            starts.append(at)
+            at += len(text) + len(gap)
+        whole = gap.join(plains)
+        for pattern, _, reason in COMPILED:
+            if reason not in SUPPORTING:
+                for m in pattern.finditer(whole):
+                    found.update(range(bisect.bisect(starts, m.start()) - 1, bisect.bisect(starts, max(m.end() - 1, 0))))
+    return found | {i for i, text in enumerate(plains) if decode_base64(text)}
+
+
+@functools.lru_cache(maxsize=20_000)
 def score(text: str) -> tuple[float, list[str]]:
     """extension/rules.js mirrors this function: change both."""
     text = plain(text)

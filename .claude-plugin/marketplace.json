@@ -1,0 +1,13 @@
+{
+  "name": "ghost-text",
+  "owner": {
+    "name": "ronaksarda"
+  },
+  "plugins": [
+    {
+      "name": "ghost-text",
+      "source": "./",
+      "description": "Takes orders aimed at the AI out of web pages, issues and tool results before Claude reads them, and asks you before risky actions afterwards."
+    }
+  ]
+}

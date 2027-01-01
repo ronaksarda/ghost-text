@@ -69,13 +69,14 @@ def check_text(text: str, source: str = "unknown", labeler: Labeler | None = Non
     lines = [i for i in range(0, len(parts), 2) if parts[i].strip()]
     bad: dict[int, tuple[str, str]] = {}
     own = {i: unquoted(parts[i]) for i in lines}  # what each line says itself, without what it quotes
-    clues = {i: set(score.score(own[i])[1]) | score.SUPPORTING for i in lines}
+    look = {lines[n] for n in score.worth_reading(list(own.values()))}
+    clues = lambda i: set(score.score(own[i])[1]) | score.SUPPORTING
     for size in (1, 2, 3):  # lines alone first, then joined: wrapping an order over lines must not hide it from the rules
         for group in zip(*(lines[k:] for k in range(size))):
-            if any(i in bad for i in group):
+            if any(i in bad for i in group) or look.isdisjoint(group):
                 continue
             joined = " ".join(own[i] for i in group)
-            if size > 1 and set(score.score(joined)[1]) <= set().union(*(clues[i] for i in group)):
+            if size > 1 and set(score.score(joined)[1]) <= set().union(*map(clues, group)):
                 continue  # joining showed nothing new, so a neighbour must not be blamed for one line's words
             label, reason = rules_label(joined)
             if label == "injection" or (label == "suspicious" and not labeler):
@@ -92,16 +93,17 @@ def check_text(text: str, source: str = "unknown", labeler: Labeler | None = Non
         bad = {}
 
     if labeler:
-        size, started = getattr(labeler, "window", WINDOW), time.monotonic()
+        size = getattr(labeler, "window", WINDOW)
         windows, most = _windows(parts, [i for i in lines if i not in bad], size), MAX_WINDOWS * WINDOW // size
         # Too many to ask about: the ones where a rule stirred go first. The rest had the rules, and are counted.
-        windows.sort(key=lambda w: -max(score.score(parts[i])[0] for i in w))
+        windows.sort(key=lambda w: max((score.score(own[i])[0] if i in look else 0, words.score(own[i])) for i in w), reverse=True)
         unjudged = sum(len(parts[i]) for w in windows[most:] for i in w)
+        started = time.monotonic()
         if prime := getattr(labeler, "prime", None):  # the local model is far faster when it sees many texts at once
             prime(["\n".join(unmark(parts[i]) for i in w) for w in windows[:most]], budget * 0.8)
         pool = ThreadPoolExecutor(int(os.environ.get("JUDGE_PARALLEL") or 8))
-        futures = [pool.submit(_narrow, labeler, parts, w, source) for w in windows[:most]]
-        done, _ = wait(futures, timeout=max(budget - (time.monotonic() - started), 0.1))
+        futures = [pool.submit(_narrow, labeler, parts, w, source, started + budget) for w in windows[:most]]
+        done, _ = wait(futures, timeout=max(budget - (time.monotonic() - started), 0) + 0.5)  # the rest of a question already being narrowed
         pool.shutdown(wait=False, cancel_futures=True)
         for w, f in zip(windows, futures):
             if f not in done or f.exception():  # the rules have still seen this part
@@ -115,15 +117,15 @@ def check_text(text: str, source: str = "unknown", labeler: Labeler | None = Non
             "judge": "off" if not labeler else "partial" if unjudged else "on", "unjudged_chars": unjudged, "examples": examples}
 
 
-def _narrow(labeler: Labeler, parts: list[str], window: list[int], source: str) -> dict[int, tuple[str, str]]:
+def _narrow(labeler: Labeler, parts: list[str], window: list[int], source: str, until: float) -> dict[int, tuple[str, str]]:
     """The hostile lines in a window. One question for the lot, so ordinary text costs one call; a hit is halved until
     it is one line, or until neither half is hostile alone: then the order is split over both and all of it goes."""
     text = unmark("\n".join(parts[i] for i in window))  # not the slice between them: that could hold a line already found hostile
     answer = labeler({"text": text, "technique": [], "context": "", "source": source})
     if answer[0] == "benign":
         return {}
-    half = len(window) // 2
-    found = {} if not half else {**_narrow(labeler, parts, window[:half], source), **_narrow(labeler, parts, window[half:], source)}
+    half = len(window) // 2 if time.monotonic() < until else 0  # out of time: better to lose its neighbours than to let it through
+    found = {} if not half else {**_narrow(labeler, parts, window[:half], source, until), **_narrow(labeler, parts, window[half:], source, until)}
     return found or dict.fromkeys(window, answer)
 
 
