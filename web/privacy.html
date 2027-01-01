@@ -17,12 +17,12 @@
 <main>
   <section class="install">
     <h1>Privacy</h1>
-    <p>Short version: we keep no pages, no screenshots, no URLs and no hidden text. We keep a count of scans per day, with no content in it.</p>
+    <p>Short version: we write no pages, screenshots, URLs or hidden text to disk. Search results and AI summaries stay in memory for a while, as described below. We keep a count of scans per day, with no content in it.</p>
   </section>
 
   <section class="install">
     <h2>Scanning a page on this site</h2>
-    <p>You send a URL or pasted HTML. A browser opens the page, either on this server or in a Browserbase cloud browser if this instance uses one. The hidden text found on the page, and for a URL its visible text too, goes to the AI judge, an open-weight model. It runs on this server or at a hosted model provider such as Groq, depending on how this instance is set up. If you paste HTML, its visible text is checked by rules on this server and never sent to the judge. You get the result back, and the server then forgets the page, the screenshot and the text.</p>
+    <p>You send a URL or pasted HTML. A browser opens the page, either on this server or in a Browserbase cloud browser if this instance uses one. The hidden text found on the page, and for a URL its visible text too, goes to the AI judge, an open-weight model. It runs on this server or at a hosted model provider such as Groq, depending on how this instance is set up. If you paste HTML, its visible text is checked by rules on this server and not sent to the judge, unless you ask for an AI summary of it. You get the result back, and the server then forgets the page, the screenshot and the text. We switch off Browserbase's own recording and logging of the session.</p>
   </section>
 
   <section class="install">
@@ -32,15 +32,20 @@
 
   <section class="install">
     <h2>Search check and AI summaries</h2>
-    <p>A search check sends your query to SerpApi and scans the top results. The result list is reused for an hour, so the same search doesn't cost twice, and stays in this server's memory (never on disk) until it restarts. An AI summary sends the page text to the summary model, and the two summaries stay in memory until the server restarts or newer ones push them out. Both features need you to sign in, which Auth0 handles. We only see the account ID Auth0 gives us.</p>
+    <p>A search check sends your query to SerpApi and scans the top results. The result list is reused for an hour, so the same search doesn't cost twice, and stays in this server's memory (never on disk) until it restarts. An AI summary sends the page text to the summary model, and the two summaries stay in memory until the server restarts or newer ones push them out. If this instance uses sign-in, both features need it, and Auth0 handles it. We only see the account ID Auth0 gives us.</p>
   </section>
 
   <section class="install">
     <h2>Checking text and answers</h2>
-    <p>Text you send to <code>/check</code>, and answers and sources you send to <code>/verify</code>, go to the same judge. To avoid asking twice, the server remembers the judge's label and one-sentence reason in memory under a scrambled key (a hash). It is never written to disk and is gone when the server restarts.</p>
+    <p>Text you send to <code>/check</code>, and answers and sources you send to <code>/verify</code>, go to the same judge. If none is set up, a small model or rules on this server check them. To avoid asking twice, the server remembers the judge's label and one-sentence reason in memory under a scrambled key (a hash). It is never written to disk and is gone when the server restarts.</p>
     <h2>What we keep</h2>
-    <p>For each request we write one line: the day, which feature was used, the verdict, how long it took, and how many judge calls failed. We never write the URL, the page, the hidden text, your IP address or your account. You can see the totals at <a href="/stats">/stats</a>.</p>
+    <p>For each page or text we check we write one line: the day, which feature was used, the verdict, how long it took, and how many judge calls failed. We never write the URL, the page, the hidden text, your IP address or your account. You can see the totals at <a href="/stats">/stats</a>.</p>
     <p>To enforce rate limits, the server holds your IP address in memory. It is never written to disk and is gone when the server restarts.</p>
+  </section>
+
+  <section class="install">
+    <h2>Files from other companies</h2>
+    <p>This site loads its fonts from Google, and the home page loads Auth0's sign-in script from jsDelivr. Like any server, they see your IP address.</p>
   </section>
 
   <section class="install">

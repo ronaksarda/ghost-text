@@ -9,5 +9,6 @@ COPY . .
 RUN useradd --create-home ghost && mkdir -p /app/data && chown -R ghost /app
 USER ghost
 EXPOSE 8080
+# --no-access-log: it would write visitors' addresses to disk, and privacy.html says we don't.
 # --proxy-headers: behind Caddy the app must see https, so the extension download points at the https origin.
-CMD ["sh", "-c", "uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8080} --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8080} --proxy-headers --forwarded-allow-ips='*' --no-access-log"]

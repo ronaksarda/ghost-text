@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ghost-text"
-version = "0.2.0"
+version = "0.2.1"
 description = "Checks what an AI agent reads, limits what it can do afterwards, and checks what it says."
 readme = "README.md"
 requires-python = ">=3.12"

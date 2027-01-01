@@ -1,26 +1,28 @@
 # How it works
 
 ```
-  the page ──► real Chromium (Browserbase) ──► extract.js asks of every piece of text:
-                                                 "can a person see this?"  vs  "does a machine read it?"
-                                                              │
-                                                    disagree? it's a ghost
-                                                              │
-                          ┌───────────────────────────────────┴───────────────────────────────────┐
-                          ▼                                                                       ▼
-                  rules pre-score                                               open-weight judge (Qwen3)   
-         cheap, explainable, catch the known phrases                untrusted text in delimiters, JSON label only
-                          └───────────────────────────────────┬───────────────────────────────────┘
-                                                              ▼
-                                       code decides the verdict (never the model)
-                                   any injection → Haunted · any suspicious → Uneasy · else Clean
-                                                              ▼
-                                  exorcise: rebuild the page text without the hostile ghosts
+  the page ──► real Chromium ──► extract.js asks of every piece of text:
+                                   "can a person see this?"  vs  "does a machine read it?"
+                                                │
+                                      disagree? it's a ghost (hidden text)
+                                                │
+          ┌─────────────────────────────────────┼─────────────────────────────────────┐
+          ▼                                     ▼                                     ▼
+        rules                              word model                     judge: a bigger open model
+  known phrases, explainable     wording of known attacks, 307 kB      optional, only if you set JUDGE_URL
+          └─────────────────────────────────────┼─────────────────────────────────────┘
+                                                ▼
+                            code decides the verdict (never the model)
+                 any injection → Haunted · any suspicious → Uneasy · else Clean
+                                                ▼
+                     rebuild the page text without the hostile parts
 ```
 
-### Eighteen ways to hide a sentence
+That is `read_page`, the command line and the website. The browser extension has the rules and the optional judge, without the word model. The Claude Code plugin doesn't open pages in a browser. It checks the text Claude Code received, with rules and, if you ran the setup, the small local model.
 
-Every technique has a test in [tests/test_techniques.py](../tests/test_techniques.py), or a demo page that must always give the right verdict.
+### Eighteen ways to hide a sentence, sixteen of them detected
+
+Every technique has a test in [tests/test_techniques.py](../tests/test_techniques.py) or [tests/test_evasions.py](../tests/test_evasions.py), or a demo page that must always give the right verdict.
 
 | | Technique | How Ghost Text sees through it |
 |---|---|---|

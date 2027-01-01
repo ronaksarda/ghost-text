@@ -4,7 +4,7 @@
 
 **For everyone who lets an AI read the web.** Install it once and forget it.
 
-On every page you open, the shield finds the hidden text and removes the hostile parts *from the page itself*. You see the same page you always did. Claude, ChatGPT, Gemini, or whatever assistant reads your tab gets the cleaned one. The ghost on your toolbar counts what it caught; click it to see every sentence and why.
+On every page you open, the shield finds the hidden text and removes the hostile parts *from the page itself*. You see the same page you always did. Claude, ChatGPT, Gemini, or whatever assistant reads your tab gets the cleaned one. The ghost on your toolbar counts what it caught; click it to see the start of each sentence and why.
 
 <p align="center"><img src="../media/shield.png" alt="Ghost Text Shield popup: removed 7 hidden instructions before your AI could read them" width="85%"></p>
 
@@ -15,7 +15,7 @@ On every page you open, the shield finds the hidden text and removes the hostile
 3. Click **Load unpacked** and pick the folder.
 4. Pin the ghost.
 
-Short labels like "Menu" never leave your browser. Only hidden *sentences* the rules can't decide on go to the judge, never the page, and one checkbox turns that off.
+Short labels like "Menu" never leave your browser. Only hidden *sentences* the rules can't decide on go to the judge, never the page, and one checkbox turns that off. The judge is the server you downloaded the extension from. Loaded from the plain folder, it looks for one on your own computer, and without one it uses rules only.
 
 ### Check one page
 
@@ -23,7 +23,7 @@ Paste a link, or raw HTML for pages behind a login, and get a verdict: **Haunted
 
 <p align="center"><img src="../media/verdict.png" alt="A Haunted verdict with each hidden sentence, its hiding technique, and the reason it was flagged" width="85%"></p>
 
-**Search check.** Agents don't read one page; they search, then read the top results. Type a query, and Ghost Text runs it through SerpApi and scans the top five results in cloud browsers before your agent opens any of them.
+**Search check.** Agents don't read one page; they search, then read the top results. Type a query, and Ghost Text runs it through SerpApi and scans the top five results in separate browsers before your agent opens any of them.
 
 <p align="center"><img src="../media/search.png" alt="The top five results for a real search, each opened in a cloud browser and scanned" width="85%"></p>
 

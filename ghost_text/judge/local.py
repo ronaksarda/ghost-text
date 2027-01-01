@@ -11,6 +11,7 @@ import importlib.util
 import os
 import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -109,12 +110,20 @@ def download(say=print) -> None:
                         f.write(block)
                 if hashlib.sha256(part.read_bytes()).hexdigest() == sha:
                     if name == "model.onnx":
-                        part.write_bytes(faster(part.read_bytes()))
-                    part.replace(target)
+                        done = folder() / "model.new"  # not over the download: stopped halfway, that could never be resumed
+                        done.write_bytes(faster(part.read_bytes()))
+                        done.replace(target)
+                        part.unlink()
+                    else:
+                        part.replace(target)
                     break
                 if r.length in (0, None):  # complete, and still wrong: trying again would fetch the same file
                     part.unlink()
                     raise ValueError(f"{name} is not the file we expect, so it was not kept")
+            except urllib.error.HTTPError as e:
+                if e.code == 416:  # nothing after this point: the download was complete but never checked
+                    part.unlink(missing_ok=True)
+                time.sleep(2)
             except (OSError, http.client.HTTPException):
                 time.sleep(2)
         else:

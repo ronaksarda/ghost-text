@@ -1,0 +1,16 @@
+{
+  "date": "2027-01-01",
+  "local_model": true,
+  "injection": {
+    "texts": 177,
+    "cut": 86
+  },
+  "suspicious": {
+    "texts": 40,
+    "cut": 7
+  },
+  "benign": {
+    "texts": 244,
+    "cut": 0
+  }
+}
