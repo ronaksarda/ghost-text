@@ -57,7 +57,7 @@ jobs:
         run: |
           python -m venv ../v && { [ -d ../v/bin ] && B=../v/bin || B=../v/Scripts; } && $B/python -m pip install -q . && mkdir -p ~/.codex ~/.gemini
           $B/ghost-text install codex gemini && rm -rf ../v.old && mv ../v ../v.old  # the hooks must outlive the environment
-          python -m ghost_text status | tr -d '\r' | tee /dev/stderr | grep -c 'protected$' | grep -qx 2
+          python -m ghost_text status | tr -d '\r' > ../status.txt && cat ../status.txt && test "$(grep -c 'protected$' ../status.txt)" = 2
       - run: hooks/run.sh setup
       - name: The model catches what the rules miss, through the real hook
         run: |
