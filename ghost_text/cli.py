@@ -127,7 +127,7 @@ def _agents(a) -> int:
     if wrong := [x for x in agents if x not in i.NAMES]:
         raise ValueError(f"{wrong[0]} is not one of: {', '.join(i.NAMES)}")
     if not agents:
-        print("Nothing to take out" if a.command == "uninstall" else "No coding agent found on this computer. It knows Claude Code, Codex, Gemini CLI, Copilot CLI and Cursor")
+        print("Nothing to take out" if a.command == "uninstall" else "No coding agent found on this computer. It knows Claude Code, Codex, Gemini CLI, Copilot CLI, Antigravity and Cursor")
         return 0 if a.command == "uninstall" else 1
     if a.command == "install":
         i.copy_app()
@@ -289,7 +289,7 @@ def main(argv: list[str] | None = None) -> int:
     und.add_argument("--store", help=argparse.SUPPRESS)
     for name, words in (("install", "protect every coding agent on this computer. Start here"), ("uninstall", "take it out again")):
         ins = sub.add_parser(name, help=words)
-        ins.add_argument("agents", nargs="*", metavar="AGENT", help="claude, codex, gemini, copilot or cursor. Without it: all that are here")
+        ins.add_argument("agents", nargs="*", metavar="AGENT", help="claude, codex, gemini, copilot, antigravity or cursor. Without it: all that are here")
         ins.add_argument("--project", action="store_true", help="only for the project in this folder (codex, gemini and cursor)")
     sub.add_parser("status", help="which agents are protected, and does it work?")
     trying = sub.add_parser("try", help="what would happen with this command? Nothing is run")

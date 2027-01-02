@@ -161,6 +161,8 @@ def before(event: dict) -> dict | None:
     always, gone, kept, paths = [], None, None, []  # asked whatever this session has read
     if tool in ("Write", "Edit", "NotebookEdit"):
         note(event, "changed")
+        for file in str(args.get("file_path") or args.get("notebook_path") or "").splitlines():
+            hint("changing", event, file)
         if deleted := [Path(folder) / f for f in args.get("deletes") or []]:
             _by_path("undo").keep(deleted, DATA / "undo", command=_shown(event), project=Path(folder).name)
     touched = str(args.get("command") or args.get("file_path") or "")
@@ -342,7 +344,7 @@ TOKEN = re.compile(r"\b(?:sk|pk|rk|ghp|gho|ghs|github_pat|glpat|xox[abprs]|AKIA|
 
 UNDO = "/ghost-text:undo"
 # The agent must not be able to answer for the person, or to switch this off unseen. Looking at the page or the copies is fine.
-ITSELF = re.compile(r"ghost\.py\b[^\n]*--for\b|(^|[\s;&|/\\\"'])ghost[-_]text(\.exe)?[\"']?\s+(uninstall|allow)\b|\.ghost-text[/\\]|[/\\]ghost-text[/\\]plugin\b|ghost-text-ghost-text|\.codex[/\\]hooks\.json|\.gemini[/\\]settings\.json|\.cursor[/\\]hooks\.json|\.copilot[/\\]hooks\b", re.I)
+ITSELF = re.compile(r"ghost\.py\b[^\n]*--for\b|(^|[\s;&|/\\\"'])ghost[-_]text(\.exe)?[\"']?\s+(uninstall|allow)\b|\.ghost-text[/\\]|[/\\]ghost-text[/\\]plugin\b|ghost-text-ghost-text|\.codex[/\\]hooks\.json|\.gemini[/\\](settings|config[/\\]hooks)\.json|\b(agy|codex|gemini)\b[^\n]*\bghost\s+yes\b|\.cursor[/\\]hooks\.json|\.copilot[/\\]hooks\b", re.I)
 OWN = re.compile(r"^\s*(CLAUDE_PLUGIN_DATA=\S+\s+)?(sh|bash)\s+\S*run\.sh\"?\s+(undo|show|report|setup)(\s+[\w-]+)?\s*$")
 NAMED = re.compile(r"""((?:\b|_|--?)(?:[\w-]{0,40}(?:passw(?:or)?d|pwd|secret|token|api[-_]?key|access[-_]?key|credential)s?)["']?(?:\s*[=:]\s*|\s+)|\bauthorization["']?\s*:\s*(?:\w+\s+)?|\s(?:-u|--user)[\s=]+["']?[^\s:"']+:|\b(?:mysql\w*|mariadb)\b[^\n|;]*?\s-p|\bredis-cli\b[^\n|;]*?\s-a\s+)("[^"]*"|'[^']*'|[^\s"']+)""", re.I)
 
@@ -376,9 +378,49 @@ def note(event: dict, state: str, **fields) -> None:
         pass
 
 
+# ---- hints: not done yet, stuck ----
+
+def on(hint: str) -> bool:
+    return os.environ.get(f"CLAUDE_PLUGIN_OPTION_{hint.upper()}", "").strip().lower() not in ("false", "0", "no", "off")
+
+
+def hint(do: str, event: dict, *args: str) -> str | None:
+    """A hint is only a hint: if it breaks, the cleaning and the questions around it must still come."""
+    if not (on("not_done") or on("stuck")):
+        return None
+    try:
+        return getattr(_by_path("nudge"), do)(_log(event.get("session_id", "")), event.get("cwd") or ".", *args)
+    except Exception as e:
+        _broken(e)
+
+
+def stop(event: dict) -> dict | None:
+    """The agent wants to stop."""
+    if event.get("stop_hook_active") or not on("not_done") or not (said := hint("not_done", event)):
+        return None
+    note({**event, "tool_name": "not done"}, "told")
+    return {"decision": "block", "reason": said}
+
+
 def failed(event: dict) -> dict | None:
-    """A failed call's error text can't be replaced, so here Claude can only be warned."""
+    """What goes back after a tool failed: a warning about an order in the error text, else the hint that the agent is stuck."""
     note(event, "failed")
+    return _failed(event) or stuck(event, str(event.get("error", "")))
+
+
+def stuck(event: dict, error: str) -> dict | None:
+    if event.get("tool_name") not in ("Bash", "PowerShell") or event.get("is_interrupt"):
+        return None
+    said = hint("stuck", event, str((event.get("tool_input") or {}).get("command", "")), error)
+    if not said or not on("stuck"):
+        return None
+    note({**event, "tool_name": "stuck", "tool_input": {}}, "told")
+    return {"systemMessage": f"Ghost Text: Claude ran the same command 3 times and got the same error: {_shown(event)}",
+            "hookSpecificOutput": {"hookEventName": "PostToolUseFailure", "additionalContext": said}}
+
+
+def _failed(event: dict) -> dict | None:
+    """A failed call's error text can't be replaced, so here Claude can only be warned."""
     source, stranger = source_of(event.get("tool_name", ""), event.get("tool_input") or {})
     text = _readable(str(event.get("error", "")))[:MAX_CHARS]
     if not stranger or len(text) < 16:
@@ -428,9 +470,14 @@ def after(event: dict) -> dict | None:
     """What goes back to Claude Code after a tool ran, with a line on the timeline either way."""
     out = _after(event)
     tool = event.get("tool_name", "")
-    if not tool.startswith("mcp__ccd_"):
+    error = event.get("failed")  # Antigravity tells of a failed command here too
+    if tool in ("Bash", "PowerShell") and not error:
+        hint("ran", event, str((event.get("tool_input") or {}).get("command", "")))
+    if error and (told := stuck(event, error)) and not out:
+        out = {**told, "hookSpecificOutput": {**told["hookSpecificOutput"], "hookEventName": "PostToolUse"}}
+    if not tool.startswith("mcp__ccd_") and tool not in ("Write", "Edit", "NotebookEdit"):  # a change is on the timeline already, from before it ran
         cut = out is not None and "updatedToolOutput" in out.get("hookSpecificOutput", {})
-        note(event, "cut" if cut else "ran" if tool in ("Bash", "PowerShell") or tool.startswith("mcp__") else "read", **({"cut": 1} if cut else {}))
+        note(event, "cut" if cut else "failed" if error else "ran" if tool in ("Bash", "PowerShell") or tool.startswith("mcp__") else "read", **({"cut": 1} if cut else {}))
     return out
 
 
@@ -648,7 +695,7 @@ def setup() -> None:
 
 
 def other_agent(event: dict, agent: str) -> dict:
-    """The same work for Codex, Gemini CLI, Copilot CLI and Cursor."""
+    """The same work for Codex, Gemini CLI, Copilot CLI, Cursor and Antigravity."""
     global UNDO
     UNDO = "ghost-text undo"
     spec = importlib.util.spec_from_file_location("ghost_others", Path(__file__).with_name("others.py"))
@@ -656,7 +703,11 @@ def other_agent(event: dict, agent: str) -> dict:
     spec.loader.exec_module(others)
     event = others.translate(event, agent)
     session, kind = event["session_id"], event["hook_event_name"]
-    if kind == "UserPromptSubmit":
+    heard = _log(session) / "heard"
+    said_now = agent == "antigravity" and kind == "PreToolUse" and _heard(heard, event.get("prompt", ""))  # it has no event for what the person typed, but every event repeats it
+    if said_now:
+        prompt(event)
+    if kind == "UserPromptSubmit" or said_now:
         held, yes = history(session)["held"], others.YES.match(str(event.get("prompt", "")))
         fits = [c for c in dict.fromkeys(held) if yes and c[:4] == (yes[1] or c[:4]).lower()]
         if len(fits) == 1:  # after two refusals a bare yes could mean either
@@ -666,14 +717,37 @@ def other_agent(event: dict, agent: str) -> dict:
         remember(session, "let", call=None)  # once
         return {}
     out = handle(event)
+    if kind == "Stop" and not out:
+        heard.unlink(missing_ok=True)  # the turn is over: the same words typed again are new words
+    if kind == "PreToolUse" and agent == "antigravity" and event["tool_name"] not in others.OWN and others.ANSWERS.search(json.dumps(event["tool_input"])):
+        out = _ask("this tries to give the answer that only you can give")
     if kind == "PreToolUse" and out and agent not in others.CAN_ASK:
         remember(session, "held", call=call)
         out["hookSpecificOutput"]["permissionDecisionReason"] = out["hookSpecificOutput"]["permissionDecisionReason"].removesuffix(" Is this what you want?") + others.HOW.replace("CODE", call[:4])
     return others.reply(out, event, agent)
 
 
+def _broken(e: Exception) -> None:
+    try:
+        DATA.mkdir(parents=True, exist_ok=True)
+        with (DATA / "errors.log").open("a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%F %T')} {type(e).__name__}: {e}\n")
+    except OSError:
+        pass
+
+
+def _heard(path: Path, text: str) -> bool:
+    """Is this new since the turn began?"""
+    now = _hash(text)
+    if not text or (path.is_file() and path.read_text() == now):
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(now)
+    return True
+
+
 def handle(event: dict) -> dict | None:
-    do = {"PreToolUse": before, "PostToolUse": after, "PostToolUseFailure": failed, "UserPromptSubmit": prompt, "SessionStart": session_start}.get(event.get("hook_event_name"))
+    do = {"PreToolUse": before, "PostToolUse": after, "PostToolUseFailure": failed, "UserPromptSubmit": prompt, "SessionStart": session_start, "Stop": stop}.get(event.get("hook_event_name"))
     return do(event) if do else None
 
 
@@ -697,9 +771,7 @@ def main(argv: list[str]) -> int:
         event = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
         out = other_agent(event, argv[1]) if argv[:1] == ["--for"] else handle(event)
     except Exception as e:
-        DATA.mkdir(parents=True, exist_ok=True)
-        with (DATA / "errors.log").open("a", encoding="utf-8") as f:
-            f.write(f"{time.strftime('%F %T')} {type(e).__name__}: {e}\n")
+        _broken(e)
         return 0  # never stand in the way of the tool call
     if out:
         sys.stdout.buffer.write(json.dumps(out).encode())

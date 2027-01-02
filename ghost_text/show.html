@@ -52,7 +52,7 @@ li.day { display:block; font-weight:600; padding:22px 0 6px; }
 <script>
 const $ = (id) => document.getElementById(id);
 let all = [], want = "all", last = "";
-const DID = { ran: "ran", read: "read", changed: "changed", failed: "failed", kept: "about to run" };
+const DID = { ran: "ran", read: "read", changed: "changed", failed: "failed", kept: "about to run", told: "told the agent:" };
 const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 function row(e) {

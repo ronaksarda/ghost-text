@@ -13,7 +13,7 @@ No account and no key. Everything runs on your machine. To see what it does firs
 
 | You have | You do | Code to change |
 |---|---|---|
-| Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor | `ghost-text install` | none |
+| Claude Code, Codex, Gemini CLI, Copilot CLI, Antigravity, Cursor | `ghost-text install` | none |
 | An AI app with MCP servers | Put `ghost-text wrap --` in front of a server's command | none |
 | An agent in Python | `guard = Guard(approve=ask)`, then `guard.read(mail, "inbox")` and `guard.tool(pay, risk="pay")` | 3 lines |
 | An agent in any other language | `ghost-text serve`: a small HTTP service in your own network | a few calls |
@@ -69,7 +69,7 @@ functions, menu = local_tools(guard, "C:/my/notes")  # web_search, read_web, fin
 
 `menu` has the form OpenAI-compatible models expect. Files stay inside the folder, `.env` and key files are closed, web addresses must be public, and every answer is cleaned. Without a `SERPAPI_KEY`, search asks Wikipedia and Hacker News only. The whole agent with Ollama: `ghost-text agent "your job" --folder C:/my/notes`. With a very small model, check what it says.
 
-## Codex, Gemini CLI, Copilot CLI and Cursor
+## Codex, Gemini CLI, Copilot CLI, Antigravity and Cursor
 
 `ghost-text install` does this for every agent it finds, `ghost-text install codex` for one. It adds entries to that program's own hook file, and copies the code to `~/.ghost-text/app`. After an update, run it again. What is in there stays, and the file as it was is kept next to it, ending in `.before-ghost-text`. `--project` does it for the project in this folder only. `ghost-text uninstall codex` takes the entries out.
 
@@ -78,7 +78,10 @@ functions, menu = local_tools(guard, "C:/my/notes")  # web_search, read_web, fin
 | Codex | `~/.codex/hooks.json` | refused, with a code. Type `ghost yes CODE` and it may run once | taken out |
 | Gemini CLI | `~/.gemini/settings.json` | refused, with a code. Type `ghost yes CODE` and it may run once | taken out |
 | Copilot CLI | `~/.copilot/hooks/ghost-text.json` | asks you. In autopilot: refused | taken out |
+| Antigravity | `~/.gemini/config/hooks.json` | refused, with a code. Type `ghost yes CODE` and it may run once | taken out |
 | Cursor (not tried yet) | `~/.cursor/hooks.json` | should ask you | taken out of MCP results only, otherwise Cursor is warned |
+
+Antigravity was tried with its command line program `agy` 1.6.7 on Windows. Its app and its IDE read the same file by their documentation, and have not been tried. It could ask you in a window, but with its permission prompts switched off it answers that question with yes by itself, so Ghost Text refuses instead. It also gets the two hints, "no test since" and "stuck", see [claude-code.md](claude-code.md).
 
 `ghost yes` counts only as your whole message, only for the command with that code in that folder, and only once. Without a code it works when just one command is waiting. An agent that tries to answer for you, or to take the hooks out, is stopped and you see it.
 

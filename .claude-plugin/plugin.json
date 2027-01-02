@@ -21,6 +21,18 @@
       "title": "Trusted sources",
       "description": "Sites and connected services to leave alone, separated by commas. For example: docs.mycompany.com, my-internal-server",
       "default": ""
+    },
+    "not_done": {
+      "type": "boolean",
+      "title": "Remind Claude to run the tests",
+      "description": "When Claude changed code and wants to stop without having run a test since, it is told once which command runs them.",
+      "default": true
+    },
+    "stuck": {
+      "type": "boolean",
+      "title": "Say when Claude is stuck",
+      "description": "When the same command failed 3 times with the same error, Claude and you are told.",
+      "default": true
     }
   }
 }

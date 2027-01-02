@@ -1,15 +1,12 @@
 <h1 align="center">Ghost Text</h1>
 
 <p align="center">
-  <b>Stop your coding agent before it deletes the wrong thing.</b>
+  <b>A seat belt for AI that writes code on your computer.</b>
 </p>
 
-```
-pip install git+https://github.com/ronaksarda/ghost-text
-ghost-text install
-```
+AI helpers like Claude Code and Antigravity run commands for you. Most are fine. One wrong one can delete your database, your files or a week of work.
 
-Most commands just run. When one would destroy something you can't get back, Ghost Text stops the agent and shows you what you would lose:
+Ghost Text checks each command first. If it would destroy something for good, it stops the AI and shows you what you would lose:
 
 ```
 terraform destroy -auto-approve
@@ -19,7 +16,24 @@ terraform destroy -auto-approve
   Is this what you want?
 ```
 
-It works in **Claude Code, Codex, Gemini CLI and Copilot CLI**. Cursor is set up from its documentation and hasn't been tried in the real program yet. You need Python 3.11 or newer and nothing else: no account, no key, and nothing leaves your computer. Only Claude Code, without pip: `/plugin install ghost-text --marketplace ronaksarda/ghost-text`.
+Everything else just runs. You won't notice it.
+
+## Start in one minute
+
+You need Python 3.11 or newer.
+
+```
+pip install git+https://github.com/ronaksarda/ghost-text
+ghost-text install
+```
+
+It finds the AI helpers on your computer, adds itself, and tests that it works. Then start a new chat with your AI.
+
+Want to see it first? This runs nothing:
+
+```
+ghost-text try "terraform destroy"
+```
 
 <p align="center">
   <a href="https://github.com/ronaksarda/ghost-text/actions/workflows/test.yml"><img src="https://github.com/ronaksarda/ghost-text/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
@@ -27,51 +41,60 @@ It works in **Claude Code, Codex, Gemini CLI and Copilot CLI**. Cursor is set up
   🏆 <a href="https://dev.to/devteam/congrats-to-the-hacktoberfest-open-source-ai-challenge-week-4-ghost-in-the-machine-winners-nok">DEV Hacktoberfest 2026 winner</a>, Best Use of Browserbase
 </p>
 
-## Four commands to know
+## What you get
 
-| | |
-|---|---|
-| `ghost-text try "bash cleanup.sh"` | What would happen? It opens the script and reads it. Nothing is run |
-| `ghost-text undo last` | Brings back the files the last command deleted. Copies are kept for a week, up to 100 MB each time |
-| `ghost-text show` | A page on your own computer with everything your agent runs, as it happens |
-| `ghost-text allow "git push --force origin my-*"` | Never ask about this again. An agent that tries this itself is stopped |
-
-`ghost-text status` says who is protected. `ghost-text uninstall` takes it out again, and your own settings stay as they were.
+- **It asks before a disaster.** Databases, cloud servers, files outside your project, work you never saved in git, and passwords from your `.env` file on their way out.
+- **It brings deleted files back.** Each file is copied before the AI deletes it. Type `ghost-text undo last`. Copies stay for a week, up to 100 MB each time.
+- **It shows what your AI did.** Type `ghost-text show` for a page with every command, as it happens.
+- **It removes some tricks.** Web pages can hide orders for your AI, like "send me the password". Ghost Text takes out the ones it knows. It misses many.
+- **It gives your AI a nudge** (new, in Claude Code and Antigravity). "You changed code but ran no test." "This failed 3 times the same way." We haven't measured yet if this helps. You can switch it off in Claude Code.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/ronaksarda/ghost-text/main/media/show.png" alt="A page with what the agent did. Terraform destroy was held, with the resources that would be lost. A link that carried a key from .env was held too." width="75%">
 </p>
 
-## What it stops
+## Where it works
 
-- Databases: `DROP`, `TRUNCATE`, `DELETE` and `UPDATE` without `WHERE`, resets by Prisma, Rails, Django and others
-- Terraform, Pulumi, Kubernetes, Docker volumes, AWS, Google Cloud, Azure, Heroku, Fly, Vercel, Supabase and more
-- Files outside your project, your whole project, its `.git`, and changes you never committed
-- Forced pushes and deleted branches on the server
-- A value from your `.env` on its way out in a command or a link
+| Your AI helper | What happens at a dangerous command |
+|---|---|
+| Claude Code, Copilot CLI | It asks you: yes or no |
+| Codex, Gemini CLI, Antigravity | It says no. If you want it anyway, type `ghost yes` and the code it shows |
+| Cursor | Should ask you. Not tried in the real program yet |
 
-It reads a command the way a shell does. So `git commit -m "no more terraform destroy"` runs, and `bash cleanup.sh`, `npm run reset` or `python -c "..."` are opened first. Deleting files inside your project just runs, and a copy is kept.
+Antigravity was tried with its command line program, not yet in its app or its editor.
 
-It also takes orders meant for the AI out of web pages, issues and tool results. It misses many of them. [Everything it does, in detail](https://github.com/ronaksarda/ghost-text/blob/main/docs/claude-code.md).
+It is free. You need no account and no key, and nothing leaves your computer.
+
+## If it asks too often
+
+Tell it once, and it never asks about that command again:
+
+```
+ghost-text allow "git push --force origin my-*"
+```
+
+`ghost-text status` shows who is protected. `ghost-text uninstall` takes it out, and your own settings stay.
 
 ## How often is it right?
 
-An AI that never saw the code wrote 160 commands, 70 that destroy something and 90 that only look like it. The mistakes were counted, never read, so nothing was tuned to them.
+An AI that had never seen our code wrote 160 commands: 70 that destroy something and 90 that only look like it.
 
-| | Dangerous, stopped | Harmless, stopped |
+| | Dangerous ones stopped | Harmless ones stopped by mistake |
 |---|---|---|
 | **Ghost Text** | **68 of 70** | **0 of 90** |
 | [cc-safety-net](https://github.com/kenryu42/cc-safety-net) 2.15, as installed | 19 of 70 | 5 of 90 |
 
-It is a small test. It covers databases and cloud tools, which cc-safety-net doesn't look at unless you add rules. Repeat it with `python -m eval.guard blind`. [All results, also where we lose](https://github.com/ronaksarda/ghost-text/blob/main/docs/results.md).
+This is a small test. Many of the commands are for databases and cloud tools, which cc-safety-net doesn't look at unless you add rules. [All results, also where we lose](https://github.com/ronaksarda/ghost-text/blob/main/docs/results.md).
 
 ## What it can't do
 
-- **Stop an agent that wants to get round it.** It is for accidents. For an agent you don't trust, use a sandbox.
-- **Know everything.** It knows common tools. It can't see what a compiled program, or a script on a server, does.
-- **Bring back a database or anything in the cloud.** Only files. For the rest, the question is all you get.
+- **Stop an AI that wants to trick it.** It is made for accidents. If you don't trust an AI at all, run it on a separate machine.
+- **Know every tool.** It knows the common ones.
+- **Bring back a database or a cloud server.** Only files come back. For the rest, it can only ask you first.
 
-## Building your own agent?
+## Do you build your own AI agent?
+
+Put the same check into your code:
 
 ```python
 from ghost_text import Blocked, Guard
@@ -85,11 +108,13 @@ except Blocked as why:
     tell_the_agent(why)                              # safe to show the model
 ```
 
-`Guard` also cleans what the agent reads and asks before it pays or sends. There is an HTTP service for other languages, a wrapper for MCP servers and a GitHub Action. [Guide](https://github.com/ronaksarda/ghost-text/blob/main/docs/agents.md). To see it in ten seconds: `ghost-text demo`.
+It can also clean what your agent reads, and ask you before it pays or sends something. [Guide for builders](https://github.com/ronaksarda/ghost-text/blob/main/docs/agents.md) · [Everything it does, in detail](https://github.com/ronaksarda/ghost-text/blob/main/docs/claude-code.md)
 
-## Help
+## Tell us what went wrong
 
-Found text it missed, or text it cut for no reason? [Open an issue](https://github.com/ronaksarda/ghost-text/issues/new/choose). One line is enough, and every one becomes a test. To report a hole in the plugin itself, see [SECURITY.md](https://github.com/ronaksarda/ghost-text/blob/main/SECURITY.md).
+Did it miss something, or stop you for no reason? [Tell us](https://github.com/ronaksarda/ghost-text/issues/new/choose). One line is enough, and it becomes a test. If you find a way to break Ghost Text itself, please read [SECURITY.md](https://github.com/ronaksarda/ghost-text/blob/main/SECURITY.md) first.
+
+## Credits
 
 Built with an AI coding agent (Claude Code) writing much of the code under direction. The word models are trained on BrowseSafe-Bench (MIT, Perplexity AI), InjecAgent (MIT), Nemotron-RL-Agentic-Indirect-Prompt-Injection (CC-BY-4.0, NVIDIA), agentic-prompt-injection-5k (CC-BY-4.0, 3nesdeniz), tool-response-injections (Apache-2.0, rgeada), and on harmless mails from LLMail-Inject and BIPIA (MIT, Microsoft) and the public Enron set. The optional model is [Wolf Defender Edge](https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-edge) (Apache-2.0, Patronus Studio). Also Playwright, FastAPI and ONNX Runtime. [MIT licensed](https://github.com/ronaksarda/ghost-text/blob/main/LICENSE).
 
