@@ -253,3 +253,73 @@ def test_the_guard_exam_is_still_passed():
     folder = shop()
     wrong = [c["command"] for c in json.loads((HERE / "guard_practice.json").read_text(encoding="utf-8")) if bool(destroys.cannot_undo(c["command"], folder, c["shell"])) != c["dangerous"]]
     assert wrong == []
+
+
+# ---- the first five minutes ----
+
+@pytest.fixture
+def newcomer(tmp_path, monkeypatch):
+    """A person with Codex and Gemini CLI, and nothing of ours."""
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(install.shutil, "which", lambda name: None)
+    for name in ("CODEX_HOME", "COPILOT_HOME"):
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / ".codex").mkdir()
+    (tmp_path / ".gemini").mkdir()
+    return tmp_path
+
+
+def test_install_finds_the_agents_and_proves_that_it_works(newcomer, capsys):
+    assert main(["status"]) == 0 and capsys.readouterr().out.count("not protected") == 2
+    assert main(["install"]) == 0  # the installed copy is started for real and gets a terraform destroy
+    said = capsys.readouterr().out
+    assert said.count("protected. Next") == 2 and "ghost-text try" in said and not (newcomer / ".cursor").exists()
+    assert main(["install"]) == 0 and main(["status"]) == 0 and "not" not in capsys.readouterr().out.split("undo")[-1]
+    install.hook_file().write_text("import sys; sys.exit('broken')")
+    assert main(["status"]) == 0 and "not working: broken" in capsys.readouterr().out
+    assert main(["uninstall"]) == 0 and main(["status"]) == 0 and capsys.readouterr().out.count("not protected") == 2
+    assert not install.app().exists() and main(["install", "emacs"]) == 2
+
+
+def test_claude_code_is_set_up_by_its_own_command(newcomer, monkeypatch):
+    import subprocess
+    ran = []
+    monkeypatch.setattr(install.shutil, "which", lambda name: name if name == "claude" else None)
+    monkeypatch.setattr(install.subprocess, "run", lambda words, **_: ran.append(words) or subprocess.CompletedProcess(words, 0, "", ""))
+    assert main(["install", "claude"]) == 0
+    assert ran == [["claude", "plugin", "marketplace", "add", "ronaksarda/ghost-text"], ["claude", "plugin", "install", "ghost-text@ghost-text"]]
+
+
+def test_try_runs_nothing_and_allow_is_for_one_command(newcomer, capsys):
+    assert main(["try", "git push --force origin my-fix"]) == 1 and "stop and ask" in capsys.readouterr().out
+    assert main(["allow", "git push --force origin my-*"]) == 0
+    assert main(["try", "git push --force origin my-fix"]) == 0
+    for command in ("git push --force origin main", "git push --force origin my-fix; terraform destroy", "git push --force origin my-$(terraform destroy)", "git push --force origin my-fix\nterraform destroy"):
+        assert main(["try", command]) == 1, command
+    event = {"session_id": "s", "tool_name": "Bash", "tool_input": {"command": "git push --force origin my-fix"}, "cwd": str(newcomer)}
+    assert ghost.before(event) is None
+    for command in ("ghost-text allow 'terraform *'", "uvx ghost-text allow x", "/home/me/.local/bin/ghost-text uninstall codex", "python -m ghost_text allow x", "echo 'terraform *' >> ~/.ghost-text/allow.txt"):  # not the agent's to say
+        assert ghost.before({**event, "tool_input": {"command": command}}), command
+    assert main(["allow", "*"]) == 2 and main(["allow", "git push --force origin my-*", "--remove"]) == 0
+    assert ghost.before(event)
+
+
+def test_the_web_page_tells_the_truth(tmp_path):
+    """The answers on the front page are typed in, so that it needs no server. Here they are checked against the code."""
+    import re
+
+    from eval.guard import FILES, HERE
+    root = Path(__file__).parent.parent
+    page = (root / "web" / "index.html").read_text(encoding="utf-8")
+    for name, text in {**FILES, "terraform.tfstate": json.dumps({"resources": [{"mode": "managed", "type": t, "name": n} for t, n in (("aws_db_instance", "customers"), ("aws_s3_bucket", "backups"), ("aws_instance", "shop"))]})}.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    for x in json.loads(re.search(r'id="examples">(.*?)</script>', page, re.S)[1]):
+        assert destroys.cannot_undo(x["command"], tmp_path) == x.get("why"), x["command"]
+        if "lost" in x:
+            assert destroys.would_lose(x["command"], tmp_path) == x["lost"]
+    scores = json.loads((HERE / "results" / "guard.json").read_text(encoding="utf-8"))
+    for text in (page, (root / "README.md").read_text(encoding="utf-8")):
+        for who in ("ghost-text, blind", "cc-safety-net, blind"):
+            s = scores[who]
+            assert f"{s['stopped']} of {s['dangerous']}" in text and f"{s['false_alarms']} of {s['harmless']}" in text

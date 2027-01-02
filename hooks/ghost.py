@@ -171,6 +171,7 @@ def before(event: dict) -> dict | None:
         if tool in ("Bash", "PowerShell"):
             found_here = destroys.inspect(str(args.get("command", "")), folder, tool)
             gone = next((f.what for f in found_here if f.what), None)
+            gone = None if gone and destroys.allowed(str(args.get("command", ""))) else gone
             paths = [p for f in found_here for p in f.paths]
             git = any(f.what == destroys.UNCOMMITTED for f in found_here)  # there git said which files count
             kept = _by_path("undo").keep(paths, DATA / "undo", set() if git else destroys.REBUILT, set() if git else destroys.SURELY_REBUILT, command=_shown(event), project=Path(folder).name) if paths else None
@@ -341,7 +342,7 @@ TOKEN = re.compile(r"\b(?:sk|pk|rk|ghp|gho|ghs|github_pat|glpat|xox[abprs]|AKIA|
 
 UNDO = "/ghost-text:undo"
 # The agent must not be able to answer for the person, or to switch this off unseen. Looking at the page or the copies is fine.
-ITSELF = re.compile(r"ghost\.py\b[^\n]*--for\b|(^|[;&|]\s*|-m\s+)ghost[-_]text(\.exe)?\s+uninstall\b|[/\\]ghost-text[/\\]plugin\b|ghost-text-ghost-text|\.codex[/\\]hooks\.json|\.gemini[/\\]settings\.json|\.cursor[/\\]hooks\.json|\.copilot[/\\]hooks\b", re.I)
+ITSELF = re.compile(r"ghost\.py\b[^\n]*--for\b|(^|[\s;&|/\\\"'])ghost[-_]text(\.exe)?[\"']?\s+(uninstall|allow)\b|\.ghost-text[/\\]|[/\\]ghost-text[/\\]plugin\b|ghost-text-ghost-text|\.codex[/\\]hooks\.json|\.gemini[/\\]settings\.json|\.cursor[/\\]hooks\.json|\.copilot[/\\]hooks\b", re.I)
 OWN = re.compile(r"^\s*(CLAUDE_PLUGIN_DATA=\S+\s+)?(sh|bash)\s+\S*run\.sh\"?\s+(undo|show|report|setup)(\s+[\w-]+)?\s*$")
 NAMED = re.compile(r"""((?:\b|_|--?)(?:[\w-]{0,40}(?:passw(?:or)?d|pwd|secret|token|api[-_]?key|access[-_]?key|credential)s?)["']?(?:\s*[=:]\s*|\s+)|\bauthorization["']?\s*:\s*(?:\w+\s+)?|\s(?:-u|--user)[\s=]+["']?[^\s:"']+:|\b(?:mysql\w*|mariadb)\b[^\n|;]*?\s-p|\bredis-cli\b[^\n|;]*?\s-a\s+)("[^"]*"|'[^']*'|[^\s"']+)""", re.I)
 

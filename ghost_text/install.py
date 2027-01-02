@@ -1,12 +1,16 @@
-"""ghost-text install codex|gemini|copilot|cursor: put the same protection in front of another agent.
+"""ghost-text install: put the protection in front of every coding agent on this computer, then prove that it works.
 
-One entry per event goes into that agent's own hook file. What is there already stays, and the file as it was is kept next to it.
+Claude Code has plugins, so there its own command does it. The others get one entry per event in their own hook file. What is in there
+already stays, and the file as it was is kept next to it. The code that runs is copied to ~/.ghost-text/app, so that removing or
+changing the Python environment this was installed from can't leave an agent with a hook that fails.
 """
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import ghost_text
@@ -18,20 +22,96 @@ AGENTS = {
     "cursor": (".cursor/hooks.json", {"beforeShellExecution": "", "beforeMCPExecution": "", "postToolUse": "", "beforeSubmitPrompt": "", "sessionStart": ""}),
 }
 THEN = {
-    "codex": "Start Codex and type /hooks once: it runs new hooks only after you have looked at them.\nCodex can't ask you from a hook, so a dangerous command is refused. To let it run once, type: ghost yes",
-    "gemini": "Gemini CLI can't ask you from a hook, so a dangerous command is refused. To let it run once, type: ghost yes",
-    "copilot": "Start a new Copilot CLI session. Dangerous commands now ask you first.",
-    "cursor": "Restart Cursor. Dangerous commands should now ask you first. This one follows Cursor's documentation but has not been tried in the real program yet: please say how it went.",
+    "claude": "start a new session",
+    "codex": "start it and type /hooks once to allow the new hooks. It refuses dangerous commands until you type: ghost yes",
+    "gemini": "start a new session. It refuses dangerous commands until you type: ghost yes",
+    "copilot": "start a new session",
+    "cursor": "restart it. Not tried in the real Cursor yet: please tell us how it went",
 }
 
 
+NAMES = {"claude": "Claude Code", "codex": "Codex", "gemini": "Gemini CLI", "copilot": "Copilot CLI", "cursor": "Cursor"}
+PLUGIN = "ghost-text@ghost-text"
+
+
+def app() -> Path:
+    return Path.home() / ".ghost-text" / "app"
+
+
 def hook_file() -> Path:
+    return app() / "hooks" / "ghost.py"
+
+
+def copy_app() -> None:
+    """A fresh copy of the code next to the old one, then a swap: a hook that runs right now finds either of them whole."""
     here = Path(ghost_text.__file__).parent
-    return next(p for p in (here / "hook" / "ghost.py", here.parent / "hooks" / "ghost.py") if p.is_file())
+    hooks = next(p for p in (here / "hook", here.parent / "hooks") if (p / "ghost.py").is_file())
+    new, old = app().with_name("app.new"), app().with_name("app.old")
+    for left in (new, old):
+        shutil.rmtree(left, ignore_errors=True)
+    skip = shutil.ignore_patterns("__pycache__", "hook")
+    shutil.copytree(here, new / "ghost_text", ignore=skip)
+    shutil.copytree(hooks, new / "hooks", ignore=skip)
+    if app().exists():
+        app().rename(old)
+    new.rename(app())
+    shutil.rmtree(old, ignore_errors=True)
+
+
+def python() -> str:
+    """The Python behind a virtual environment. It stays when the environment goes, and the hook needs nothing else."""
+    base = getattr(sys, "_base_executable", "") or sys.executable
+    return base if Path(base).is_file() else sys.executable
+
+
+def found() -> list[str]:
+    """The agents on this computer."""
+    homes = {"claude": ".claude", "codex": ".codex", "gemini": ".gemini", "copilot": ".copilot", "cursor": ".cursor"}
+    return [a for a, folder in homes.items() if shutil.which(a) or (a != "claude" and (Path.home() / folder).is_dir())]
+
+
+def claude(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([shutil.which("claude") or "claude", "plugin", *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+
+
+def put_in(agent: str, remove: bool = False, project: Path | None = None) -> str:
+    """Do it for one agent. Gives what the person has to do next."""
+    if agent != "claude":
+        change(agent, project or Path.home(), remove)
+        return THEN[agent]
+    if remove:
+        out = claude("uninstall", PLUGIN)
+    else:
+        claude("marketplace", "add", "ronaksarda/ghost-text")  # says no when it is there already
+        out = claude("install", PLUGIN)
+    if out.returncode:
+        raise OSError((out.stderr or out.stdout).strip().splitlines()[-1] if (out.stderr or out.stdout).strip() else "its plugin command failed")
+    return THEN[agent]
+
+
+def is_in(agent: str) -> bool:
+    try:
+        if agent == "claude":
+            return PLUGIN in json.loads((Path.home() / ".claude" / "plugins" / "installed_plugins.json").read_text(encoding="utf-8")).get("plugins", {})
+        return _ours(json.loads(where(agent, Path.home()).read_text(encoding="utf-8-sig")).get("hooks", {}))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def works(agent: str) -> str:
+    """Give the installed hook a terraform destroy, as the agent would. "" when it is stopped, else what went wrong. Nothing is run."""
+    event = {"session_id": "self-test", "cwd": tempfile.gettempdir(), "tool_name": "Bash", "tool_input": {"command": "terraform destroy"}, "hook_event_name": "PreToolUse"}
+    event |= {"gemini": {"hook_event_name": "BeforeTool", "tool_name": "run_shell_command"}, "cursor": {"hook_event_name": "beforeShellExecution", "command": "terraform destroy"}}.get(agent, {})
+    with tempfile.TemporaryDirectory() as data:  # not in the person's own timeline
+        try:
+            out = subprocess.run([python(), "-I", str(hook_file()), "--for", agent], input=json.dumps(event).encode(), capture_output=True, timeout=30, env={**os.environ, "CLAUDE_PLUGIN_DATA": data})
+        except (OSError, subprocess.SubprocessError) as e:
+            return str(e)
+    return "" if b"Ghost Text" in out.stdout else (out.stderr.decode("utf-8", "replace").strip().splitlines() or ["the hook gave no answer"])[-1]
 
 
 def entry(agent: str) -> dict:
-    words = [sys.executable, "-I", str(hook_file()), "--for", agent]
+    words = [python(), "-I", str(hook_file()), "--for", agent]
     if agent == "copilot":
         return {"type": "command", "exec": words[0], "args": words[1:], "timeoutSec": 20}
     line = " ".join(f'"{w}"' if " " in w else w for w in words)
@@ -47,11 +127,15 @@ def _ours(hook) -> bool:
     return bool(re.search(r"[/\\]ghost\.py", text)) and "--for" in text
 
 
-def change(agent: str, home: Path, remove: bool = False) -> Path:
-    name, events = AGENTS[agent]
+def where(agent: str, home: Path) -> Path:
+    """The agent's own hook file."""
+    name = AGENTS[agent][0]
     own = os.environ.get({"codex": "CODEX_HOME", "copilot": "COPILOT_HOME"}.get(agent, ""))  # these two can live elsewhere
-    path = Path(own, *Path(name).parts[1:]) if own and home == Path.home() else home / name
-    path = path.resolve()  # a link into somebody's dotfiles stays a link
+    return (Path(own, *Path(name).parts[1:]) if own and home == Path.home() else home / name).resolve()  # a link into somebody's dotfiles stays a link
+
+
+def change(agent: str, home: Path, remove: bool = False) -> Path:
+    events, path = AGENTS[agent][1], where(agent, home)
     if remove and not path.exists():
         return path
     try:

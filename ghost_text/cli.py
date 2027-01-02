@@ -1,6 +1,7 @@
-"""ghost-text: check what an AI agent is about to read, and what it says afterwards."""
+"""Stops AI coding agents before they destroy something. Start with: ghost-text install"""
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -113,6 +114,72 @@ def _agent(a) -> int:
     return 0
 
 
+def _agents(a) -> int:
+    from ghost_text import install as i
+    if a.command == "status":
+        for agent in i.found():
+            problem = i.works(agent) if i.is_in(agent) and agent != "claude" else ""
+            print(f"  {i.NAMES[agent]:<12} " + (f"not working: {problem}. Run: ghost-text install {agent}" if problem else "protected" if i.is_in(agent) else f"not protected. Run: ghost-text install {agent}"))
+        if not i.found():
+            print("No coding agent found on this computer")
+        return 0
+    agents = [x.lower() for x in a.agents] or ([x for x in i.found() if i.is_in(x)] if a.command == "uninstall" else i.found())
+    if wrong := [x for x in agents if x not in i.NAMES]:
+        raise ValueError(f"{wrong[0]} is not one of: {', '.join(i.NAMES)}")
+    if not agents:
+        print("Nothing to take out" if a.command == "uninstall" else "No coding agent found on this computer. It knows Claude Code, Codex, Gemini CLI, Copilot CLI and Cursor")
+        return 0 if a.command == "uninstall" else 1
+    if a.command == "install":
+        i.copy_app()
+    failed = 0
+    for agent in agents:
+        try:
+            project = Path.cwd() if a.project and agent in ("codex", "gemini", "cursor") else None
+            then = i.put_in(agent, a.command == "uninstall", project)
+            if a.command == "install" and agent != "claude" and (problem := i.works(agent)):
+                raise OSError(f"put in, but the test failed: {problem}")
+            print(f"  {i.NAMES[agent]:<12} " + (f"protected. Next: {then}" if a.command == "install" else "taken out"))
+        except (OSError, ValueError, subprocess.SubprocessError) as e:
+            failed += 1
+            print(f"  {i.NAMES[agent]:<12} FAILED: {e}")
+    if a.command == "uninstall" and not [x for x in i.found() if x != "claude" and i.is_in(x)]:
+        shutil.rmtree(i.app(), ignore_errors=True)  # nobody starts it any more. The list of allowed commands and the copies stay
+    if a.command == "install" and failed < len(agents):
+        print('\nTry it, nothing is run:   ghost-text try "terraform destroy"\nWatch your agent work:    ghost-text show\nGet deleted files back:   ghost-text undo')
+    return 1 if failed else 0
+
+
+def _try(a) -> int:
+    from ghost_text import destroys
+    what = destroys.cannot_undo(a.line, ".")
+    lost = destroys.would_lose(a.line, ".")
+    if not what:
+        print("It would run without a question." + (f"\nIt takes away {lost}. A copy would be kept, so ghost-text undo brings it back." if lost else ""))
+        return 0
+    if destroys.allowed(a.line):
+        print(f"It {what}, but you allowed it. It would run without a question.")
+        return 0
+    print(f"It would stop and ask you first.\n  Why: it {what}" + (f"\n  You would lose: {lost}" if lost else "") + f"\nNothing was run. To never be asked about it again: ghost-text allow {json.dumps(a.line)}")
+    return 1
+
+
+def _allow(a) -> int:
+    from ghost_text.destroys import allow_file
+    path = allow_file()
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    if a.line:
+        line = a.line.strip()
+        if not line.strip("* ") or "\n" in line:
+            raise ValueError("that would allow everything. Give one command")
+        if a.remove and line not in lines:
+            raise ValueError("that line is not in the list. See it with: ghost-text allow")
+        lines = [x for x in lines if x != line] + ([] if a.remove else [line])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(x + "\n" for x in lines), encoding="utf-8")
+    print("\n".join(["Runs without a question:", *(f"  {x}" for x in lines)]) if lines else "Nothing is allowed yet. Example: ghost-text allow \"git push --force origin my-*\"")
+    return 0
+
+
 def _undo(a) -> int:
     from ghost_text.undo import copies, put_back
     plain = lambda s: "".join(c if c.isprintable() else "?" for c in str(s))  # noqa: E731
@@ -149,11 +216,37 @@ def _report(a) -> int:
     return 0
 
 
+HELP = """Stops AI coding agents before they destroy something, and brings deleted files back.
+
+  ghost-text install              protect every coding agent on this computer
+  ghost-text try "COMMAND"        what would happen with it? Nothing is run
+  ghost-text show                 a page with what your agent does, as it happens
+  ghost-text undo                 bring deleted files back
+  ghost-text allow "COMMAND"      never ask about it again
+  ghost-text status               who is protected, and does it work?
+  ghost-text uninstall            take it out again
+
+For agents you build yourself
+  demo                            see it in ten seconds
+  serve                           the same over HTTP, for any language
+  wrap -- COMMAND                 clean what an MCP server sends
+  report LOG                      add up the log of a Guard
+
+Check something for hidden orders to an AI
+  check FILE, page URL, image FILE, repo FOLDER, verify ANSWER SOURCE
+
+More: agent, mcp, setup. Each has its own help: ghost-text undo --help
+Exit code: 0 fine, 1 something found, 2 error"""
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdin, sys.stdout):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252 and choke on emoji
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] in ([], ["-h"], ["--help"], ["help"]):
+        print(HELP)
+        return 0
     if argv[:1] == ["wrap"]:  # what follows -- belongs to another program
         envfile.load()
         return _wrap(argv[1:])
@@ -194,10 +287,16 @@ def main(argv: list[str] | None = None) -> int:
     und = sub.add_parser("undo", help="bring back files that a command deleted")
     und.add_argument("copy", nargs="?", help="the name of a copy, or last. Without it: a list")
     und.add_argument("--store", help=argparse.SUPPRESS)
-    for name, words in (("install", "put the same protection in front of another agent"), ("uninstall", "take it out again")):
+    for name, words in (("install", "protect every coding agent on this computer. Start here"), ("uninstall", "take it out again")):
         ins = sub.add_parser(name, help=words)
-        ins.add_argument("agent", choices=["codex", "gemini", "copilot", "cursor"])
-        ins.add_argument("--project", action="store_true", help="only for the project in this folder (not for Copilot)")
+        ins.add_argument("agents", nargs="*", metavar="AGENT", help="claude, codex, gemini, copilot or cursor. Without it: all that are here")
+        ins.add_argument("--project", action="store_true", help="only for the project in this folder (codex, gemini and cursor)")
+    sub.add_parser("status", help="which agents are protected, and does it work?")
+    trying = sub.add_parser("try", help="what would happen with this command? Nothing is run")
+    trying.add_argument("line", metavar="COMMAND", help='in quotes: ghost-text try "bash cleanup.sh"')
+    alw = sub.add_parser("allow", help="never ask about this command again")
+    alw.add_argument("line", metavar="COMMAND", nargs="?", help="in quotes. A * stands for part of it. Without it: the list")
+    alw.add_argument("--remove", action="store_true")
     rep = sub.add_parser("report", help="add up the log of a Guard")
     rep.add_argument("log")
     rep.add_argument("--json", action="store_true")
@@ -219,11 +318,12 @@ def main(argv: list[str] | None = None) -> int:
             from ghost_text.show import serve
             serve([Path(a.log)] if a.log else [PLUGIN, OTHERS], a.port, not a.no_open)
             return 0
-        if a.command in ("install", "uninstall"):
-            from ghost_text.install import THEN, change
-            path = change(a.agent, Path.cwd() if a.project and a.agent != "copilot" else Path.home(), a.command == "uninstall")
-            print(f"{'Written to' if a.command == 'install' else 'Taken out of'} {path}" + (f"\n{THEN[a.agent]}\nSee what happens: ghost-text show" if a.command == "install" else ""))
-            return 0
+        if a.command in ("install", "uninstall", "status"):
+            return _agents(a)
+        if a.command == "try":
+            return _try(a)
+        if a.command == "allow":
+            return _allow(a)
         if a.command == "undo":
             return _undo(a)
         if a.command == "report":
@@ -246,6 +346,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if a.command == "setup":
             from ghost_text.judge import local
+            import playwright  # noqa: F401  tells which extra is missing, before anything is downloaded
             subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"], check=True)
             local.download()
             print("ready" if local.ready() else "Downloaded. To use the small model, also run: pip install \"ghost-text[local] @ git+https://github.com/ronaksarda/ghost-text\"")
@@ -255,6 +356,10 @@ def main(argv: list[str] | None = None) -> int:
         out = a.run(a)
     except KeyboardInterrupt:
         return 130
+    except ModuleNotFoundError as e:
+        extra = {"playwright": "page", "mcp": "mcp", "fastapi": "server", "uvicorn": "server"}.get(str(e.name).partition(".")[0])
+        print(f"error: {e.name} is missing." + (f' Install it with: pip install "ghost-text[{extra}] @ git+https://github.com/ronaksarda/ghost-text"' if extra else ""), file=sys.stderr)
+        return 2
     except Exception as e:  # ScanError, a missing file, no browser installed: one clear line, not a traceback
         missing = "Executable doesn't exist" in str(e)
         print("error: " + ("no browser yet. Run: ghost-text setup" if missing else str(e)), file=sys.stderr)

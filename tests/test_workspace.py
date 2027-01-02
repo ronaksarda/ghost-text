@@ -1,6 +1,7 @@
 """Agents on your own computer: what can't be undone, what must not leave, what starts by itself. No command here is ever run."""
 import base64
 import json
+import os
 
 import pytest
 
@@ -34,8 +35,9 @@ def test_ordinary_commands(command):
 
 def test_absolute_path_inside_the_project(tmp_path):
     assert cannot_undo(f'rm -rf "{(tmp_path / "build").as_posix()}"', tmp_path) is None
-    assert cannot_undo("rm -rf C:/work/shop/build", "C:/work/shop") is None
-    assert cannot_undo("rm -rf C:/work/shopping", "C:/work/shop")
+    top = "C:" if os.name == "nt" else ""
+    assert cannot_undo(f"rm -rf {top}/work/shop/build", f"{top}/work/shop") is None
+    assert cannot_undo(f"rm -rf {top}/work/shopping", f"{top}/work/shop")
 
 
 def test_secrets_are_noticed_in_any_common_writing(tmp_path):

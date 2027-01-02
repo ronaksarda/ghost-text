@@ -1,13 +1,26 @@
 # Ghost Text in your own agent
 
-Not on PyPI yet. Until then, install from GitHub (Python 3.12 or newer):
+Not on PyPI yet. Until then, install from GitHub (Python 3.11 or newer):
 
 ```bash
-pip install "ghost-text[mcp,local,server] @ git+https://github.com/ronaksarda/ghost-text"
+pip install "ghost-text[page,mcp,local,server] @ git+https://github.com/ronaksarda/ghost-text"
 ghost-text setup        # once: the browser, and the small model for mail and tool results (80 MB)
 ```
 
 No account and no key. Everything runs on your machine. To see what it does first: `ghost-text demo`.
+
+## Pick the way that fits
+
+| You have | You do | Code to change |
+|---|---|---|
+| Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor | `ghost-text install` | none |
+| An AI app with MCP servers | Put `ghost-text wrap --` in front of a server's command | none |
+| An agent in Python | `guard = Guard(approve=ask)`, then `guard.read(mail, "inbox")` and `guard.tool(pay, risk="pay")` | 3 lines |
+| An agent in any other language | `ghost-text serve`: a small HTTP service in your own network | a few calls |
+| No agent yet, and [Ollama](https://ollama.com) | `ghost-text agent "How many lanterns are in stock?" --folder my-notes`: searches the web and one folder, on your own computer | none |
+| A GitHub repository | `uses: ronaksarda/ghost-text@main` | 1 line |
+
+**For a live product, start with `Guard(mode="watch", log="ghost.jsonl")`.** It changes nothing. After a week, `ghost-text report ghost.jsonl` shows what it would have caught and asked. Then switch it on. Text never leaves your machines. [Guide](#one-object) · [HTTP service](../deploy/service/README.md)
 
 ## One object
 
@@ -58,7 +71,7 @@ functions, menu = local_tools(guard, "C:/my/notes")  # web_search, read_web, fin
 
 ## Codex, Gemini CLI, Copilot CLI and Cursor
 
-`ghost-text install codex` (or `gemini`, `copilot`, `cursor`) adds entries to that program's own hook file. What is in there stays, and the file as it was is kept next to it, ending in `.before-ghost-text`. `--project` does it for the project in this folder only. `ghost-text uninstall codex` takes the entries out.
+`ghost-text install` does this for every agent it finds, `ghost-text install codex` for one. It adds entries to that program's own hook file, and copies the code to `~/.ghost-text/app`. After an update, run it again. What is in there stays, and the file as it was is kept next to it, ending in `.before-ghost-text`. `--project` does it for the project in this folder only. `ghost-text uninstall codex` takes the entries out.
 
 | | File | When a command would destroy something | Orders in what it reads |
 |---|---|---|---|
@@ -180,7 +193,7 @@ ghost_text/  the library, and all pip installs
   proxy.py, server.py   in front of an MCP server, and over HTTP
   destroys.py  what a command would destroy for good
   undo.py      a copy of files before they are deleted
-  install.py   the same protection in Codex, Gemini CLI, Copilot CLI and Cursor
+  install.py   puts it in front of every coding agent on a computer
   show.py      the page with what the agent does
   workspace.py secrets on their way out, files that start things
   tools.py     search, pages, files and notes for a local agent, and a small agent

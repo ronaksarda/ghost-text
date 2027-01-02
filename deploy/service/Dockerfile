@@ -4,6 +4,7 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 GHOST_TEXT_MODEL_DIR=/opt/ghost
 WORKDIR /src
 COPY pyproject.toml README.md LICENSE ./
 COPY ghost_text ghost_text
+COPY hooks hooks
 RUN pip install --no-cache-dir ".[server,local]"
 WORKDIR /
 # The small model is part of the image, so the service needs no internet. Scoring one line proves that it loads.

@@ -5,7 +5,6 @@
 Sessions live in the memory of one process, so never run two behind one address.
 """
 import hmac
-import importlib.metadata
 import json
 import logging
 import os
@@ -23,6 +22,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from ghost_text import __version__
 from ghost_text import results
 from ghost_text.gate import _flat
 from ghost_text.guard import MAX_CHARS, Guard
@@ -178,7 +178,7 @@ def create_app(keys: list[str], mode: str = "enforce", log: str | None = None, t
         return Guard(mode=mode, log=log, trusted=trusted, name=f"key {key + 1}")
 
     new_guard(0)  # a wrong mode stops here
-    version, small_model = importlib.metadata.version("ghost-text"), local.ready()
+    version, small_model = __version__, local.ready()
     sessions = Sessions()
     app = FastAPI(title="Ghost Text", version=version, redoc_url=None)
     app.add_middleware(Door, keys=keys)

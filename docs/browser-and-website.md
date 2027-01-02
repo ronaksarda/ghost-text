@@ -58,6 +58,7 @@ A real ghost from the bait shop, trimmed:
 
 | Endpoint | What it does | Who can call it |
 |---|---|---|
+| `POST /try` | `{"command"}`: would it be stopped, and what would be lost? Answered for a small made-up project. Nothing is run | Anyone: 60 a minute |
 | `POST /scan` | `{"url"}` or `{"html"}`: verdict, ghosts, `clean_text`, screenshot | Anyone: 10 a minute, or 60 a minute with an Auth0 token |
 | `POST /search` | `{"q"}`: the top 5 results, each scanned | Anyone, rate limited (signed in, if Auth0 is set up) |
 | `POST /judge` | `{"ghosts": [...]}`: a label for each hidden sentence (used by the extension) | Anyone, rate limited |

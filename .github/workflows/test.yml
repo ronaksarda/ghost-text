@@ -52,6 +52,12 @@ jobs:
           python-version: ${{ matrix.os == 'ubuntu-latest' && '3.11' || '3.13' }}
       - run: pip install pytest==9.2.0
       - run: python -m pytest -q --noconftest tests/test_plugin.py tests/test_words.py tests/test_undo.py
+      - run: python -m compileall -q ghost_text hooks  # 3.11 on Linux: it must at least be valid there
+      - name: Install as a new developer does
+        run: |
+          python -m venv ../v && { [ -d ../v/bin ] && B=../v/bin || B=../v/Scripts; } && $B/python -m pip install -q . && mkdir -p ~/.codex ~/.gemini
+          $B/ghost-text install codex gemini && rm -rf ../v.old && mv ../v ../v.old  # the hooks must outlive the environment
+          python -m ghost_text status | tee /dev/stderr | grep -c 'protected$' | grep -qx 2
       - run: hooks/run.sh setup
       - name: The model catches what the rules miss, through the real hook
         run: |

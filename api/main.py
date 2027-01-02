@@ -19,10 +19,10 @@ from urllib.parse import urlsplit
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ghost_text import envfile
-from api import auth
+from api import auth, sample
 from eval import victim
 from ghost_text.check import WINDOW as CHECK_WINDOW, check_text
 from ghost_text.exorcist import SCHEMA, exorcise
@@ -280,6 +280,17 @@ def check_endpoint(body: CheckRequest, request: Request):
 class VerifyRequest(BaseModel):
     answer: str
     sources: list[str]
+
+
+class TryRequest(BaseModel):
+    command: str = Field(min_length=1, max_length=2000)
+
+
+@app.post("/try")
+def try_endpoint(body: TryRequest, request: Request):
+    """What Ghost Text would do with this command, in a small made-up project. Nothing is run or kept."""
+    check_rate(f"try:{client_ip(request)}", 60)  # takes a millisecond, so its own and higher limit
+    return sample.answer(body.command)
 
 
 @app.post("/verify")

@@ -334,12 +334,12 @@ class Look:
             value = self.env[name]
             return value if isinstance(value, list) else [value]
         if name.upper() in ("HOME", "USERPROFILE"):
-            return [Path.home().as_posix()]
+            return ["~"]
         if name.upper() == "PWD" and self.now:
             return [self.now.as_posix()]
         if name.upper() in ("TMPDIR", "TEMP", "TMP", "RUNNER_TEMP"):
             return [tempfile.gettempdir()]
-        known = os.environ.get(name, "") if self.place == "here" else ""
+        known = self.variable(name) if self.place == "here" else ""
         if re.match(r"/\w|[A-Za-z]:[/\\]", known) and ";" not in known and len(known) < 300:
             return [known]  # $env:APPDATA, $XDG_DATA_HOME
         return [part[2] if len(part) > 2 and part[2] else UNKNOWN]
@@ -426,7 +426,7 @@ class Look:
         """Another command line inside this one."""
         if self.depth >= DEEPEST or not command.strip():
             return
-        look = Look(self.home, self.powershell if powershell is None else powershell, self.depth + 1, place or self.place, self.env, self.now, self.until)
+        look = type(self)(self.home, self.powershell if powershell is None else powershell, self.depth + 1, place or self.place, self.env, self.now, self.until)
         look.there = self.there
         look.all(command)
         self.found += look.found
@@ -483,10 +483,27 @@ class Look:
             self.add(DISK, names=[target])
         elif how == ">" and self.place == "here" and not self.stays(target) and (path := self.locate(target)[0]) and not far(path):
             try:  # a new file outside the project destroys nothing. Emptying one does
-                if not has_command or (path.is_file() and path.stat().st_size > 0 and not str(path).startswith("/dev")):
+                if not has_command or self.holds(path):
                     self.add("empties a file outside the project", [path])
             except OSError:
                 pass
+
+    # -- looks at this computer. The website has its own version of these --
+
+    def variable(self, name: str) -> str:
+        return os.environ.get(name, "")
+
+    def holds(self, path: Path) -> bool:
+        return path.is_file() and path.stat().st_size > 0 and not str(path).startswith("/dev")
+
+    def exists(self, path: Path) -> bool:
+        return path.exists()
+
+    def changed(self, where: Path, kind: str, ignored: bool, only: list[str]) -> list[Path] | None:
+        return uncommitted(where, kind, ignored, only)
+
+    def resources(self, folder: Path | None) -> list[str]:
+        return terraform(folder)
 
     def producer(self, command: Command) -> Command | None:
         """What a pipe starts with, past filters such as grep and sort."""
@@ -537,7 +554,7 @@ class Look:
         if place == "ssh":
             return self.inside(" ".join(words), False, "remote") if words else self.inside(self.piped(command) or "", False, "remote")
         if place == "container":
-            inner = Look(self.home, False, self.depth + 1, "container", self.env, self.now, self.until)
+            inner = type(self)(self.home, False, self.depth + 1, "container", self.env, self.now, self.until)
             if inner.depth <= DEEPEST:
                 inner.program(words, command)
                 self.found += inner.found
@@ -770,7 +787,7 @@ class Look:
         elif verb == "update-ref" and "-d" in flags:
             self.add("deletes the history of the project")
         elif self.place == "here":
-            named = [o for o in others if re.search(r"[*?\[]|^:|^\.\.?(/|$)", o) or (where and (where / o).exists())] if verb == "checkout" and not {"-b", "-B"} & set(flags) else []
+            named = [o for o in others if re.search(r"[*?\[]|^:|^\.\.?(/|$)", o) or (where and self.exists(where / o))] if verb == "checkout" and not {"-b", "-B"} & set(flags) else []
             kind = {"reset": "tracked" if "--hard" in flags else "", "clean": "new" if any(re.match(r"-\w*f|--f", f) for f in flags) and not any(re.match(r"-\w*n|--dry-run", f) for f in flags) else "",
                     "rm": "tracked" if any(re.match(r"-\w*f|--force", f) for f in flags) and "--cached" not in flags else "",
                     "checkout": "tracked" if "--" in rest or named or "-f" in flags or "--force" in flags else "",
@@ -782,7 +799,7 @@ class Look:
             if any(re.search(r"[*?\[]|^:", o) for o in only):
                 only = []  # a pattern: any changed file may be meant
             ignored = verb == "clean" and any(re.match(r"-\w*[xX]", f) for f in flags)
-            changed = uncommitted(where, kind, ignored, only) if where else None
+            changed = self.changed(where, kind, ignored, only) if where else None
             if changed is None:  # not a repository we can look into
                 changed = [where] if where and os.path.normcase(where) != os.path.normcase(self.home) and not self.stays(str(where)) else []
             if changed:
@@ -937,7 +954,7 @@ class Look:
         if name in ("terraform", "tofu", "terragrunt", "tf", "cdktf"):
             if "-help" not in flags and ({"destroy", "destroy-all"} & set(low[:2]) and first in ("destroy", "destroy-all", "run-all", "run", "stack", "all") or ("apply" in low and {"-destroy", "--destroy"} & set(flags))):
                 folder = next((self.locate(f.partition("=")[2])[0] for f in flags if f.startswith("-chdir=")), self.now)
-                self.add(CLOUD, names=terraform(folder))
+                self.add(CLOUD, names=self.resources(folder))
         elif name in ("pulumi", "cdk", "sst", "serverless", "sls", "eksctl", "copilot", "sam", "cdk8s", "ecs-cli", "kops"):
             if first in ("destroy", "remove", "delete") or (first, second) == ("stack", "rm") or second == "delete":
                 self.add(CLOUD, names=words[1:3])
@@ -1156,6 +1173,20 @@ def project(now: Path) -> Path:
     return next((p for p in (now, *now.parents) if (p / ".git").exists() and p != Path.home()), now)
 
 
+def allow_file() -> Path:
+    return Path.home() / ".ghost-text" / "allow.txt"
+
+
+def allowed(command: str) -> bool:
+    """Whether the person said once and for all that this is fine: ghost-text allow "git push --force origin my-*". A star stands for
+    part of one command. It never reaches over to a second one."""
+    try:
+        lines = allow_file().read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+    return any(re.fullmatch("[^;&|<>$`()\\n]*".join(map(re.escape, line.strip().split("*"))), command.strip()) for line in lines if line.strip())
+
+
 def inspect(command: str, folder: str | Path, shell: str = "bash") -> list[Found]:
     """Everything this command would destroy or delete, in order."""
     try:
@@ -1185,7 +1216,10 @@ def call_cannot_undo(tool: str, args: dict) -> str | None:
 def would_lose(command: str, folder: str | Path, shell: str = "bash") -> str | None:
     """What exactly is at stake, looked up without running anything: files on this disk, commits on the remote, tables, resources in
     a Terraform state kept here. None when it can't be known from here."""
-    found = inspect(command, folder, shell)
+    return lost(inspect(command, folder, shell), folder)
+
+
+def lost(found: list[Found], folder: str | Path) -> str | None:
     found = [f for f in found if f.what] or found
     if not found:
         return None
