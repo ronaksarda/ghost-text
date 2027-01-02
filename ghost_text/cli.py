@@ -91,7 +91,7 @@ def _wrap(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="ghost-text wrap", usage="ghost-text wrap [--watch] [--log FILE] -- COMMAND ...", description="Clean what an MCP server sends back.")
     p.add_argument("--watch", action="store_true", help="change nothing, only write to the log")
     p.add_argument("--log", help="a file for one line per answer, without its text")
-    p.add_argument("--accept", action="store_true", help="the server's tools have changed, and you have looked at them")
+    p.add_argument("--accept", action="store_true", help="the server's tools or instructions have changed, and you have looked at them")
     a = p.parse_args(own)
     if not command:
         p.error("put the server's own command after --")

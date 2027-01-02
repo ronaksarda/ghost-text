@@ -12,10 +12,13 @@ from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright
 
 from ghost_text.rules.unicode import decode_tags, strip_invisibles, suspicious_invisibles
-from ghost_text.scanner.guard import is_public_url, route_guard
+from ghost_text.scanner.guard import guard_browser, is_public_url
 
 EXTRACT_JS = (Path(__file__).parent / "extract.js").read_text(encoding="utf-8")
 MAX_HTML = 2_000_000
+# Chrome fetches the links in a page's speculation rules ahead of time and shows those requests to nobody. Over plain http it does so
+# only for this computer's own names, so those lead nowhere.
+NO_LOCAL = "--host-resolver-rules=MAP localhost ~NOTFOUND, MAP *.localhost ~NOTFOUND, MAP 127.* ~NOTFOUND, MAP [::1] ~NOTFOUND"
 WALK = """(async () => {
   const rest = (ms) => new Promise((done) => setTimeout(done, ms)), root = document.documentElement;
   for (let y = 0, n = 0; y < root.scrollHeight && n < 40; y += innerHeight * 0.8, n++) { scrollTo({ top: y, behavior: 'instant' }); await rest(50); }
@@ -138,14 +141,13 @@ async def _extract(page) -> tuple[list[dict], list[dict], list[dict], dict]:
 async def _browse(url: str | None, html: str | None, screenshot: bool, timeout_ms: int, cdp_url: str | None) -> dict:
     partial, headers, shot = False, {}, None
     async with async_playwright() as p:
-        browser = await (p.chromium.connect_over_cdp(cdp_url) if cdp_url else p.chromium.launch())
+        browser = await (p.chromium.connect_over_cdp(cdp_url) if cdp_url else p.chromium.launch(args=[NO_LOCAL] if NO_LOCAL else []))
         try:
             async with asyncio.timeout(timeout_ms / 1000 + AFTER_LOAD):
-                # Service workers, popups and WebSockets all slip past page.route, so: no workers, guard the whole
-                # context (popups are new pages in it), and hold every WebSocket: a handler that never calls
-                # connect_to_server keeps it off the network.
+                # Service workers and WebSockets slip past the guard, so: no workers, and hold every WebSocket: a handler that
+                # never calls connect_to_server keeps it off the network.
+                await guard_browser(browser)
                 page = await browser.new_page(viewport={"width": 1280, "height": 800}, service_workers="block")
-                await page.context.route("**/*", route_guard)
                 await page.context.route_web_socket("**/*", lambda ws: None)
                 try:
                     if url:

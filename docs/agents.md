@@ -107,7 +107,7 @@ Put `ghost-text wrap --` in front of its command. Every answer is cleaned on its
 {"mcpServers": {"mail": {"command": "ghost-text", "args": ["wrap", "--", "npx", "some-mail-server"]}}}
 ```
 
-`--watch` and `--log FILE` go before the `--`. It works with servers started by a command, not with remote ones. The list of tools is remembered the first time. A tool that is new or describes itself differently later is announced instead of passed on, until you run the wrapper once with `--accept`. There is no gate: it can't ask you anything.
+`--watch` and `--log FILE` go before the `--`. It works with servers started by a command, not with remote ones. The server's instructions and its list of tools are remembered the first time. Instructions that change, and a tool that is new or describes itself differently later, are announced instead of passed on, until you run the wrapper once with `--accept`. There is no gate: it can't ask you anything.
 
 ## Any other language
 

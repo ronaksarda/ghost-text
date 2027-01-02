@@ -13,6 +13,7 @@ import functools
 import inspect
 import json
 import re
+import sys
 import threading
 import time
 import urllib.parse
@@ -203,12 +204,18 @@ class Guard:
         return any(where == t or where.endswith("." + t) for t in self.trusted)
 
     def _write(self, event: str, **fields) -> None:
-        """One line of JSON. Never the text itself, an argument or a full link."""
+        """One line of JSON. Never the text itself, an argument or a full link. If it can't be written, a call that has not run yet
+        doesn't run. After that it is only said on stderr: an error would look like the tool failed, and the agent would run it again."""
         if not self._log:
             return
         line = json.dumps({"time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "event": event, "mode": self.mode, **({"agent": self.name} if self.name else {}), **fields}, ensure_ascii=False)
-        with _writing, self._log.open("a", encoding="utf-8", errors="replace") as f:
-            f.write(line + "\n")
+        try:
+            with _writing, self._log.open("a", encoding="utf-8", errors="replace") as f:
+                f.write(line + "\n")
+        except OSError as e:
+            if event in ("action", "answer"):
+                raise
+            print(f"ghost-text: could not write to the log: {e}", file=sys.stderr)
 
 
 def report(path: str | Path) -> dict:

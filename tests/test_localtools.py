@@ -79,3 +79,9 @@ def test_the_agent_survives_what_small_models_do(folder, monkeypatch):
     assert tools.run("How many?", Guard(), folder) == "14"
     said = [m["content"] for m in sent[-1] if m["role"] == "tool"]
     assert "14 in stock" in said[0] and all("there is no tool" in s for s in said[1:4]) and "needs a person" in said[4]
+
+
+def test_tools_load_without_playwright():
+    import subprocess
+    import sys
+    subprocess.run([sys.executable, "-c", "import sys; sys.modules['playwright'] = None; import ghost_text.tools"], check=True)
