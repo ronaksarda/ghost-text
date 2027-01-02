@@ -18,7 +18,7 @@
                      rebuild the page text without the hostile parts
 ```
 
-That is `read_page`, the command line and the website. The browser extension has the rules and the optional judge, without the word model. The Claude Code plugin doesn't open pages in a browser. It checks the text Claude Code received, with rules and, if you ran the setup, the small local model.
+That is `read_page`, the command line and the website. The browser extension has the rules and the optional judge, without the word model. The Claude Code plugin doesn't open pages in a browser. It checks the text Claude Code received. Raw HTML is taken apart first ([markup.py](../ghost_text/markup.py)): comments, attributes, blocks with a hiding style, and visible blocks, each with its own limit and the word model for pages. Everything else gets the rules, a second word model made for mail and tool results, and, if you ran the setup, the small local model. `Guard`, the HTTP service and `ghost-text wrap` use the same code.
 
 ### Eighteen ways to hide a sentence, sixteen of them detected
 

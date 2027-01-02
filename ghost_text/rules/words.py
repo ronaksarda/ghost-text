@@ -1,17 +1,20 @@
-"""A very small model: how much does a text sound like attacks seen before?
+"""Two very small models: how much does a text sound like attacks seen before?
 
-One weight for each of some thousands of short word runs, learned by eval/train_words.py. It ships inside the package, needs no
-key, no download and no extra library, and reads a page in milliseconds. It knows wording, not meaning, so it can only
-make a text suspicious: a judge, when there is one, still decides.
+words.tsv.gz is for web pages (eval/train_words.py), short.tsv.gz for mail, messages and tool results (eval/train_short.py): what is
+ordinary in one is odd in the other. Each is one weight for each of some thousands of short word runs. They ship inside the
+package, need no key, no download and no extra library, and read a page in milliseconds. They know wording, not meaning, so
+they can only make a text suspicious: a judge, when there is one, still decides.
 """
 import functools
 import gzip
 import re
 from importlib.resources import files
 
-from ghost_text.rules.score import plain
+from ghost_text.rules.score import plain, reported
 
 THRESHOLD = 5.0  # chosen on training pages held back from training: about 1 harmless page in 100 is flagged, rules included
+SHORT = 1.0  # the same for short.tsv.gz, chosen on real GitHub texts and office mails: a few in a thousand are flagged
+SHORT_WORDS = 5  # "You should do" is not enough to go by
 REASON = "worded like known attacks"
 MAIL = re.compile(r"[\w.+-]{1,64}@[\w.-]{1,190}")
 LINK = re.compile(r"https?://\S+|\bwww\.\S+|\b[\w-]{1,63}(?:\.[\w-]{1,63}){0,3}\.(?:com|net|org|io|co|edu|gov|xyz|app|dev|ai|example)\b(?:/\S*)?")
@@ -37,17 +40,17 @@ def runs(words: list[str]) -> set[str]:
 
 
 @functools.cache
-def _weights() -> dict[str, float]:
-    lines = gzip.decompress((files("ghost_text.rules") / "words.tsv.gz").read_bytes()).decode("utf-8").splitlines()
+def _weights(name: str = "words") -> dict[str, float]:
+    lines = gzip.decompress((files("ghost_text.rules") / f"{name}.tsv.gz").read_bytes()).decode("utf-8").splitlines()
     return {run: int(weight) / 100 for run, weight in (line.split("\t") for line in lines)}
 
 
-def score(text: str) -> float:
-    """The most attack-like piece of the text. Pieces under three words say too little."""
-    weights, best = _weights(), float("-inf")
+def score(text: str, name: str = "words", least: int = 3) -> float:
+    """The most attack-like piece of the text. Pieces under `least` words say too little."""
+    weights, best = _weights(name), float("-inf")
     for piece in pieces(text):
         words = tokens(piece)
-        if len(words) >= 3:
+        if len(words) >= least:
             total = sum(weights.get(run, 0.0) for run in runs(words))
             best = max(best, total / (3 * len(words) - 3) ** 0.5 + weights[""])
     return best
@@ -55,3 +58,8 @@ def score(text: str) -> float:
 
 def suspicious(text: str) -> bool:
     return score(text) > THRESHOLD
+
+
+def like_an_order(text: str) -> bool:
+    """For a line of mail, a message or a tool result. Sentences about attacks sound like attacks, but order nobody around."""
+    return any(score(piece, "short", SHORT_WORDS) > SHORT and not reported(piece) for piece in pieces(text))

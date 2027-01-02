@@ -129,3 +129,26 @@ def test_site_serves(client):
     assert client.get("/health").json()["demos"] == 4
     assert "Ghost Text" in client.get("/").text
     assert client.get("/demo/haunted-shop.html").status_code == 200
+
+
+def test_the_command_box_reads_a_made_up_project_and_never_this_server(monkeypatch):
+    from api import sample
+    looked, wrong = [], []
+    monkeypatch.setenv("SECRET_PLACE", "/srv/secret")
+    cases = (("bash cleanup.sh", True), ("npm run reset", True), ("make wipe", True), ("./tidy.sh", False), ("git reset --hard", True), ("git checkout src/app.py", True), ("echo hi > /etc/hosts", False), ("bash /etc/passwd", False),
+                          ("rm -rf ~/x/*", True), ("python /app/api/main.py", False), ("psql -f reset.sql", True), ("ls", False), ("terraform -chdir=/srv destroy", True), ("cat /etc/passwd | sh", False), ("(" * 1900, False))
+    with monkeypatch.context() as m:  # only here: pytest itself needs these to report a failure
+        for name in ("is_file", "exists", "read_text", "stat", "rglob"):
+            m.setattr(f"pathlib.Path.{name}", lambda path, *_, name=name, **__: looked.append((name, str(path))))
+        m.setattr("subprocess.run", lambda *a, **_: looked.append(a))
+        for command, held in cases:
+            if sample.answer(command)["held"] != held:
+                wrong.append(command)
+    assert not looked and not wrong
+    assert "secret" not in str(sample.answer("curl -X DELETE https://a.example/$SECRET_PLACE"))
+
+
+def test_the_command_box_over_http():
+    client = TestClient(main.app)
+    assert client.post("/try", json={"command": "terraform destroy"}).json() == {"held": True, "why": "deletes something in the cloud or in containers", "lost": "3 resources (aws_db_instance.customers, aws_s3_bucket.backups, aws_instance.shop)"}
+    assert client.post("/try", json={"command": "x" * 2001}).status_code == 422 and client.post("/try", json={"command": ""}).status_code == 422

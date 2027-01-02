@@ -22,12 +22,14 @@ let current = null;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Tabs: web address, pasted HTML, or a web search.
-const TABS = { url: 'url', html: 'html', search: 'q' };
+const TABS = { cmd: 'cmd', url: 'url', html: 'html', search: 'q' };
 function showTab(name) {
   for (const t of Object.keys(TABS)) {
     $(`tab-${t}`).setAttribute('aria-selected', String(t === name));
     $(`panel-${t}`).hidden = t !== name;
   }
+  $('page-extras').hidden = name === 'cmd';
+  if (name === 'cmd') { $('result').hidden = true; $('search').hidden = true; $('status').hidden = true; }
   $(TABS[name]).focus();
 }
 for (const t of Object.keys(TABS)) $(`tab-${t}`).addEventListener('click', () => showTab(t));
@@ -67,7 +69,10 @@ async function needSignIn() {
 
 $('scan').addEventListener('submit', (e) => {
   e.preventDefault();
-  if (!$('panel-search').hidden) {
+  if (!$('panel-cmd').hidden) {
+    const command = $('cmd').value.trim();
+    if (command) ask(command); else $('cmd').focus();
+  } else if (!$('panel-search').hidden) {
     const q = $('q').value.trim();
     if (!q) return showError('Type what you would search for.');
     search(q);
@@ -81,6 +86,43 @@ $('scan').addEventListener('submit', (e) => {
     if (!html.trim()) return showError('Paste some HTML to scan.');
     run({ html });
   }
+});
+
+// The command box. Examples answer at once; anything else is asked of the server, which reads the command and runs nothing.
+const EXAMPLES = JSON.parse($('examples').textContent);
+function answer(command, a) {
+  const box = $('held');
+  box.className = 'held ' + (a.error ? 'unknown' : a.why ? 'stop' : 'go-on');
+  const word = el('p', 'held-word', a.error ? 'No answer' : a.why ? 'Held' : 'Runs');
+  box.replaceChildren(word, el('p', null, a.error || (a.why ? `This ${a.why}. The agent waits until you say yes.` : a.lost ? `It takes away ${a.lost}.` : 'Nothing here is lost for good, so you are not asked.')));
+  if (a.why && a.lost) box.appendChild(el('p', 'held-lost', `You would lose ${a.lost}`));
+  if (a.note) box.appendChild(el('p', 'hint', a.note));
+  document.querySelector('.hero .ghost').classList.toggle('calm', !a.why);
+  for (const b of $('picks').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.textContent === command));
+  if (a.why) twitch(word);
+}
+async function ask(command) {
+  const known = EXAMPLES.find((x) => x.command === command);
+  if (known) return answer(command, known);
+  try {
+    const r = await fetch('/try', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ command }) });
+    const d = await r.json().catch(() => ({}));
+    answer(command, r.ok ? d : { error: r.status === 429 ? d.detail : 'This copy of the page has no server behind it. Install Ghost Text and run: ghost-text try "your command"' });
+  } catch {
+    answer(command, { error: 'Could not reach Ghost Text. Check your connection and try again.' });
+  }
+}
+for (const x of EXAMPLES) {
+  const b = el('button', 'pick', x.command);
+  b.type = 'button';
+  b.addEventListener('click', () => { $('cmd').value = x.command; answer(x.command, x); });
+  $('picks').appendChild(el('li')).appendChild(b);
+}
+$('to-page').addEventListener('click', () => showTab('url'));
+for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', async () => {
+  const from = $(b.dataset.copy);
+  try { await navigator.clipboard.writeText(from.textContent); b.textContent = 'Copied'; } catch { getSelection().selectAllChildren(from); b.textContent = 'Selected'; }
+  setTimeout(() => { b.textContent = 'Copy'; }, 1600);
 });
 
 for (const b of document.querySelectorAll('[data-demo]')) {
@@ -367,4 +409,8 @@ if (heroEyes && !still) {
   });
 }
 
-$('api-example').textContent =$('api-example').textContent.replace('https://ghosttext.example', location.origin);
+$('api-example').textContent = $('api-example').textContent.replace('https://ghosttext.example', location.origin);
+
+// Open with an answer on the page, so that it shows what it does before anybody types.
+$('cmd').value = EXAMPLES[0].command;
+answer(EXAMPLES[0].command, EXAMPLES[0]);

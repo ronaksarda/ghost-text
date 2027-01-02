@@ -4,16 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ghost-text"
-version = "0.2.1"
-description = "Checks what an AI agent reads, limits what it can do afterwards, and checks what it says."
+dynamic = ["version"]
+description = "Stops AI coding agents before they destroy something, shows what you would lose, and brings deleted files back."
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["playwright>=1.60"]
+dependencies = []  # the guard needs nothing. Opening web pages needs a browser: ghost-text[page]
 
 [project.optional-dependencies]
-mcp = ["mcp>=2.4,<3"]
+page = ["playwright>=1.60"]
+mcp = ["mcp>=2.4,<3", "playwright>=1.60"]
+image = ["rapidocr>=3", "onnxruntime>=1.20", "pillow>=10", "numpy"]
+server = ["fastapi>=0.115", "uvicorn>=0.30"]
 local = ["onnxruntime>=1.20", "tokenizers>=0.22.2,<1", "numpy"]
 
 [project.scripts]
@@ -23,8 +26,16 @@ ghost-text = "ghost_text.cli:main"
 Homepage = "https://github.com/ronaksarda/ghost-text"
 
 [tool.setuptools]
-packages = ["ghost_text", "ghost_text.scanner", "ghost_text.rules", "ghost_text.judge"]
+packages = ["ghost_text", "ghost_text.scanner", "ghost_text.rules", "ghost_text.judge", "ghost_text.hook"]
+
+[tool.setuptools.package-dir]
+ghost_text = "ghost_text"
+"ghost_text.hook" = "hooks"
+
+[tool.setuptools.dynamic]
+version = {attr = "ghost_text.__version__"}
 
 [tool.setuptools.package-data]
+ghost_text = ["show.html"]
 "ghost_text.scanner" = ["extract.js"]
-"ghost_text.rules" = ["words.tsv.gz"]
+"ghost_text.rules" = ["words.tsv.gz", "short.tsv.gz"]

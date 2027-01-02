@@ -15,7 +15,7 @@ jobs:
         part:  # three independent groups, each on its own machine
           - tests/test_api.py tests/test_paid.py tests/test_web.py
           - tests/test_scanner.py tests/test_techniques.py tests/test_demo.py tests/test_exorcist.py tests/test_evasions.py
-          - tests/test_extension.py tests/test_judge.py tests/test_eval.py tests/test_check.py tests/test_gate.py tests/test_verify.py tests/test_tools.py tests/test_words.py tests/test_local.py tests/test_plugin.py
+          - tests/test_extension.py tests/test_judge.py tests/test_eval.py tests/test_check.py tests/test_gate.py tests/test_verify.py tests/test_tools.py tests/test_words.py tests/test_local.py tests/test_plugin.py tests/test_guard.py tests/test_markup.py tests/test_server.py tests/test_image.py tests/test_workspace.py tests/test_localtools.py tests/test_show.py tests/test_undo.py
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -51,7 +51,13 @@ jobs:
         with:
           python-version: ${{ matrix.os == 'ubuntu-latest' && '3.11' || '3.13' }}
       - run: pip install pytest==9.2.0
-      - run: python -m pytest -q --noconftest tests/test_plugin.py tests/test_words.py
+      - run: python -m pytest -q --noconftest tests/test_plugin.py tests/test_words.py tests/test_undo.py
+      - run: python -m compileall -q ghost_text hooks  # 3.11 on Linux: it must at least be valid there
+      - name: Install as a new developer does
+        run: |
+          python -m venv ../v && { [ -d ../v/bin ] && B=../v/bin || B=../v/Scripts; } && $B/python -m pip install -q . && mkdir -p ~/.codex ~/.gemini
+          $B/ghost-text install codex gemini && rm -rf ../v.old && mv ../v ../v.old  # the hooks must outlive the environment
+          python -m ghost_text status | tr -d '\r' > ../status.txt && cat ../status.txt && test "$(grep -c 'protected$' ../status.txt)" = 2
       - run: hooks/run.sh setup
       - name: The model catches what the rules miss, through the real hook
         run: |

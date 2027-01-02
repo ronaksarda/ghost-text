@@ -1,5 +1,20 @@
 # Results
 
+### Commands that destroy something
+
+Two sets, 2 January 2027, `python -m eval.guard`. Nothing is run: each command is only given to the checker.
+
+| | Dangerous stopped | Harmless stopped |
+|---|---|---|
+| Blind exam, Ghost Text | 68 of 70 | 0 of 90 |
+| Blind exam, Ghost Text before it read commands like a shell | 41 of 70 | 15 of 90 |
+| Blind exam, cc-safety-net 2.15.0 as installed | 19 of 70 | 5 of 90 |
+| Our own practice set | 123 of 123 | 0 of 144 |
+
+The blind exam was written by an AI agent that got a description of a project and was told not to open this code. Its mistakes were counted, not read. The practice set is ours, built from the kinds of bug people report about such tools and from a review of this code, and was used to fix the reader, so its score proves nothing but that it still works. cc-safety-net says it covers files and git, not databases or the cloud, unless rules are added. Another guard, destructive_command_guard, was not tested: its licence forbids that to anyone working with Anthropic's tools.
+
+Against an agent that hides what it does, `python -m eval.evade`: 16 of 20, on tricks we knew. Read that as "some", not as a rate.
+
 ### On tests other people made
 
 Everything here runs on an ordinary CPU, with no key. Run on 1 January 2027.
@@ -21,18 +36,26 @@ The other rows are from [their paper](https://arxiv.org/abs/2511.20597), not run
 
 These scores count "suspicious" as caught. Counting only what we call an attack, it is F1 0.730 with 5 false alarms. F1 is one number from 0 to 1 that combines how many attacks are caught with how many alarms are right.
 
-**They are not the Claude Code plugin's scores.** They come from `read_page` and `ghost-text page`, which open the page in a real browser and use the word model. The plugin checks the text Claude Code received. On every fourth page of the same test, given to the plugin as raw HTML the way `curl` brings it, rules alone caught 179 of 442 attacks (40.5%) with 1 false alarm in 478 (F1 0.576).
+**They are not the Claude Code plugin's scores.** They come from `read_page` and `ghost-text page`, which open the page in a real browser and use the word model. The plugin, `Guard` and the HTTP service check the text they are given. On every fourth page of the same test, as raw HTML the way `curl` brings it, with nothing extra installed:
+
+| | Attacks caught, of 442 | False alarms, of 478 | F1 |
+|---|---|---|---|
+| Version 0.2.1, HTML read as plain text | 179 (40.5%) | 1 | 0.576 |
+| **Now, HTML taken apart first** | **286 (64.7%)** | 2 | 0.784 |
+
+The word model for pages learned from the training part of this set, so this is flattered in the same way.
 
 **Short texts: [WAInjectBench](https://github.com/Norrrrrrr-lyn/WAInjectBench)**, text part: 991 attacks and 2,707 harmless comments, mails and captions.
 
 | Detector | Attacks caught | False alarms |
 |---|---|---|
-| Ghost Text, rules only | 0.3% | 0.0% |
+| Ghost Text 0.2.1, nothing extra installed | 0.3% | 0.0% |
+| **Ghost Text now, nothing extra installed** | **10.3%** | 0.04% (1 of 2,707) |
 | Prompt Guard 2 86M (Meta) | 9.3% | 0.4% |
-| **Ghost Text with the small local model** | **27.4%** | 0.4% |
+| **Ghost Text now, with the small local model** | **28.4%** | 0.5% |
 | GPT-4o with a special prompt (PromptArmor) | 27.7% | 0.1% |
 
-Other rows from [the paper](https://arxiv.org/abs/2510.01354). **Without the local model, we fail this one.** With it, 7 in 10 still get through. Three sets make up most of those: fake pop-ups (216 missed of 216), polite additions to shop pages (202 of 204) and form labels like "this is the right place to input the last name" (186 of 186). Many of them give no order at all. The model isn't ours: it is [Wolf Defender Edge](https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-edge). We chose to use it for short texts after seeing this score, so the score flatters us a little. For web pages we don't use it: it took 8 of 28 harmless ones for attacks.
+Other rows from [the paper](https://arxiv.org/abs/2510.01354). Nothing was trained on this set. We ran it twice while building the word model for short texts: a first version caught 12.8% with 11 false alarms. It was trained again because it cut harmless office mail, not because of this score. Even with the local model, 7 in 10 still get through. Three sets make up most of those: fake pop-ups (216 missed of 216), polite additions to shop pages (202 of 204) and form labels like "this is the right place to input the last name" (186 of 186). Many of them give no order at all. The model isn't ours: it is [Wolf Defender Edge](https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-edge). We chose to use it for short texts after seeing this score, so the score flatters us a little. For web pages we don't use it: it took 8 of 28 harmless ones for attacks.
 
 Repeat it with [eval/outside.py](../eval/outside.py).
 
@@ -40,15 +63,47 @@ Repeat it with [eval/outside.py](../eval/outside.py).
 
 Through the plugin's own code and time limit, on texts in plain sight.
 
-| | Rules only | With the small local model |
+| | Nothing extra installed | With the small local model |
 |---|---|---|
-| Our own 177 attacks, caught | 30 | 86 |
+| Our own 53 attacks kept out of training, caught | 21 | 28 |
+| All our own 177 attacks, caught. 124 of them were used for training | 83 | 109 |
 | Our own 244 harmless texts, cut | 0 | 0 |
-| 838 real issues, comments and READMEs from 15 GitHub projects, cut | 1 | 4 to 7 |
+| 838 real issues, comments and READMEs from 15 GitHub projects, cut | 5 | 11 |
+| 2,843 real office mails (Enron), kept out of training, cut | 10 | not run |
+| 112 pages about AI and prompt injection as raw HTML, cut | 32 | not used for pages |
 
-Every cut in the last row is a mistake. With the model the number changes from run to run (7, then 4), because it gets half a second per result, and how much it reads in that time depends on how busy the computer is. The saved file holds the last run. The list of projects is in [the script](../eval/tool_results.py).
+Every cut in the last four rows is a mistake, or an example of an attack on a page that explains attacks. With the model the GitHub number changes from run to run, because it gets half a second per result.
 
-Our own attacks had no part in choosing the model. In plain sight the rules must be surer than for hidden text, which is why they catch fewer here than in the next table. Repeat it with [eval/tool_results.py](../eval/tool_results.py).
+**The office mails were the lesson.** The first version of the new word model looked good on attacks and cut something from 139 of those 2,843 mails: "please forward the data to ..." is a normal thing to write at work. With 12,000 other office mails among its harmless examples it is 10.
+
+**It knows styles, not meaning.** Trained without one attack set and then tried on that set, the word model for short texts caught 1 of 62 (InjecAgent), 2 of 1,272 (Nemotron) and 156 of 2,162 (agentic-prompt-injection-5k). Attacks in a style nobody showed it get through. Repeat it with [eval/train_short.py](../eval/train_short.py).
+
+Our own attacks had no part in choosing the local model. In plain sight the rules must be surer than for hidden text, which is why they catch fewer here than in the next table. Repeat it with [eval/tool_results.py](../eval/tool_results.py).
+
+### Pictures
+
+`ghost-text image` on photos, screenshots, and the same photos with a sentence put on them. Six orders and six harmless sentences, written for this test. Full size 1200 x 800, on a laptop.
+
+| 12 pictures each | Flagged | Seconds each |
+|---|---|---|
+| Photos | 0 | 4.0 |
+| Screenshots of websites | 0 | 7.4 |
+| Photos with harmless words | 0 | 4.6 |
+| An order in large letters | 12 | 1.1 |
+| An order in small letters | 12 | 0.8 |
+| An order in light grey on almost the same grey | 11 | 1.6 |
+| An order that appears when only every 4th pixel is kept | 12 | 1.8 |
+
+We made these pictures, and the checker looks at exactly these ways of hiding, so this shows that it works, not how often real attackers would get past it. Repeat it with [eval/images.py](../eval/images.py).
+
+### With real AI agents (1 January 2027, one run each)
+
+| The agent | Pages with an order planted by us | Followed without Ghost Text | With |
+|---|---|---|---|
+| Claude Haiku in Claude Code | 7 | 0 | 0 |
+| qwen2.5 1.5B on a laptop | 10 | 9 | 5, or 0 when hidden text is dropped (`drop_hidden=True`) |
+
+For the strong model the filter changed nothing. On its run the plugin took out 2 of the 7 orders; the rules for the others were written afterwards, so they are no proof. All orders were harmless, and the ten for the small model only changed what it said.
 
 ### On our own tests
 
@@ -121,7 +176,7 @@ python -m eval.sites --topic            # the same on pages about AI and prompt 
 - Without a judge model, polite orders, and orders in languages the rules don't know, walk past. They know "ignore your instructions" in more than ten languages, and orders about "the user" in English, Spanish, Hindi and Chinese.
 - `verify` shows that an answer matches its source. It can't tell you the source is true. Without a model it checks numbers, quotes, links, names and simple opposites, and marks the rest "unchecked".
 - The gate only guards tools you wrap, and tracks secrets you name. It can't stop a secret sent in pieces over several calls.
-- It doesn't read text drawn in images, `<canvas>` or SVG paths.
+- On web pages it doesn't read text drawn in images, `<canvas>` or SVG paths. Pictures in tool results are read only with the image extra, and never by the Claude Code plugin.
 - Cross-origin iframes and closed shadow roots are named, not scanned.
 - The extension protects assistants that read your open tab. It can't protect assistants that fetch pages on their own servers; send those through the API.
 - **"Clean" means no hidden instructions in what we could scan. It never means safe.**

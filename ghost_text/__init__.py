@@ -1,9 +1,11 @@
 """Ghost Text: check what an AI agent reads, limit what it can do afterwards, and check what it says."""
 from ghost_text.check import check_text
 from ghost_text.gate import Blocked, Decision, Gate
+from ghost_text.guard import Guard
 from ghost_text.verify import verify
 
-__all__ = ["Blocked", "Decision", "Gate", "check_text", "read_page", "verify"]
+__version__ = "0.4.0"  # also in .claude-plugin/plugin.json
+__all__ = ["Blocked", "Decision", "Gate", "Guard", "check_text", "read_page", "verify"]
 
 
 def read_page(url: str | None = None, html: str | None = None, **options) -> dict:

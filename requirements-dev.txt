@@ -2,3 +2,5 @@
 pytest==9.2.0
 httpx==0.28.1  # FastAPI TestClient
 mcp==2.4.1  # only for ghost_text/mcp_server.py
+pillow>=10
+numpy

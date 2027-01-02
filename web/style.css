@@ -51,8 +51,8 @@ main, .bar, .foot { position: relative; z-index: 1; }
 body::after {
   content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
   background:
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.28) 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse at center, transparent 40%, rgba(0, 0, 0, 0.92) 100%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.13) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 62%, rgba(0, 0, 0, 0.5) 100%),
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.09'/></svg>");
 }
 @keyframes power-on { 0% { opacity: 0; } 30% { opacity: 0.8; } 45% { opacity: 0.1; } 70% { opacity: 1; } 80% { opacity: 0.4; } 100% { opacity: 1; } }
@@ -79,7 +79,10 @@ code, pre { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
 .btn-go:hover { background: #ff2442; }
 .btn-quiet { padding: 0.55rem 0.8rem; font-size: 0.85rem; }
 
-.bar { display: flex; justify-content: space-between; align-items: center; padding-top: var(--s3); }
+.bar { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); justify-content: space-between; align-items: center; padding-top: var(--s3); }
+.bar nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
+.bar nav a { text-decoration: none; }
+.bar nav a:hover { text-decoration: underline; text-decoration-color: var(--blood); }
 .brand { font: 400 0.75rem var(--pixel); color: var(--bone); text-decoration: none; }
 .brand:hover { color: var(--blood); }
 
@@ -112,12 +115,27 @@ h1 {
 @keyframes surface { 0% { opacity: 0; } 40% { opacity: 0.15; } 50% { opacity: 0; } 70% { opacity: 0.6; } 75% { opacity: 0.2; } 100% { opacity: 1; } }
 .lede { color: var(--ash); max-width: 58ch; margin: var(--s3) auto var(--s4); }
 
-.get { max-width: 620px; margin: 0 auto var(--s5); display: grid; justify-items: center; gap: var(--s2); }
-.get .btn-go { font-size: 0.8rem; padding: 1.1rem 1.6rem; box-shadow: 0 0 0 1px var(--blood), 0 18px 50px -12px rgba(224, 20, 47, 0.6); }
+.get { max-width: 700px; margin: 0 auto var(--s5); display: grid; gap: var(--s2); }
+.copyable { display: flex; align-items: stretch; gap: var(--s1); text-align: left; background: var(--crypt); border: 1px solid var(--rot); border-radius: 6px; padding: var(--s1); }
+.copyable pre { flex: 1; min-width: 0; margin: 0; padding: 0.6rem 0.8rem; border: 0; background: none; overflow-x: auto; font-size: 0.95rem; line-height: 1.7; }
+.copyable .btn { align-self: center; flex: none; min-width: 6.6rem; }
+.copyable .btn-quiet { align-self: start; min-width: 5rem; }
+/* The command box: what the ghost would do with it */
+input.mono, .pick, .commands code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.picks { list-style: none; margin: var(--s2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s1); }
+.pick { font-size: 0.85rem; line-height: 1.3; color: var(--ash); background: none; border: 1px solid var(--rot); border-radius: 4px; padding: 0.5rem 0.65rem; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.pick:hover { color: var(--bone); border-color: var(--ash); }
+.pick[aria-pressed="true"] { color: var(--bone); background: var(--rot); }
+.held { --tone: var(--clean); min-height: 10.5rem; margin-top: var(--s2); padding: var(--s2) 0 0; border-top: 1px solid var(--rot); }
+.held.stop { --tone: var(--haunted); }
+.held.unknown { --tone: var(--uneasy); }
+.held p { margin: 0 0 0.4rem; }
+.held-word { font: 400 1.5rem/1.5 var(--pixel); color: var(--tone); }
+.held .held-lost { font: 400 1.1rem/1.5 var(--evidence); color: #ffd9dd; }
+.ghost.calm .eye { fill: var(--void); filter: none; }
 .get p { margin: 0; color: var(--bone); }
-.get > a:not(.btn) { color: var(--ash); font-size: 0.95rem; }
 .or { font-size: 0.75rem; color: var(--ash); margin-bottom: var(--s2); }
-.install { padding: var(--s5) 0 0; }
+.install, .proof, .cant, .shield { padding: var(--s5) 0 0; }
 .install > p { color: var(--ash); max-width: 64ch; margin: var(--s2) 0 0; }
 .install ol { margin: var(--s3) 0 0; padding-left: 1.4rem; display: grid; gap: var(--s1); max-width: 64ch; }
 .install li::marker { font-family: var(--pixel); font-size: 0.75rem; color: var(--blood); }
@@ -227,6 +245,22 @@ input:focus, textarea:focus { outline: none; border-color: var(--blood); }
 .code > * + * { margin-top: var(--s2); }
 .code pre { background: var(--crypt); border: 1px solid var(--rot); border-radius: 6px; padding: var(--s2); overflow-x: auto; color: var(--bone); }
 .code p code { color: var(--bone); }
+.commands { margin: var(--s4) 0 0; border-top: 1px solid var(--rot); }
+.commands > div { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); gap: 0.3rem var(--s4); padding: var(--s2) 0; border-bottom: 1px solid var(--rot); }
+.commands dd { margin: 0; color: var(--ash); }
+.commands code { background: none; border: 0; padding: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.proof p, .cant li, .shield p { color: var(--ash); max-width: 64ch; margin: var(--s2) 0 0; }
+.proof table { border-collapse: collapse; width: 100%; max-width: 760px; margin-top: var(--s3); }
+.proof th, .proof td { text-align: right; font-weight: 400; padding: 0.8rem 0 0.8rem var(--s2); border-bottom: 1px solid var(--rot); vertical-align: bottom; }
+.proof th:first-child { text-align: left; padding-left: 0; }
+.proof thead th { color: var(--ash); font-size: 0.95rem; }
+.proof tbody tr:first-child td { font: 400 1.05rem/1.4 var(--pixel); }
+.cant ul { margin: var(--s1) 0 0; padding-left: 1.2rem; }
+.cant li { margin-top: var(--s1); } .cant li::marker { color: var(--blood); }
+.shield details { margin-top: var(--s2); border-top: 1px solid var(--rot); padding-top: var(--s2); max-width: 76ch; }
+.shield summary { cursor: pointer; font-weight: 600; }
+.shield ol { margin: var(--s2) 0 0; padding-left: 1.4rem; }
+.shield pre { background: var(--crypt); border: 1px solid var(--rot); border-radius: 6px; padding: var(--s2); overflow-x: auto; }
 .foot { padding: var(--s5) var(--s3) var(--s4); color: var(--ash); font-size: 0.9rem; }
 .foot p { max-width: 70ch; margin: 0; }
 
@@ -238,6 +272,9 @@ input:focus, textarea:focus { outline: none; border-color: var(--blood); }
   .how ol { grid-template-columns: 1fr; gap: var(--s3); }
 }
 @media (max-width: 520px) {
+  .copyable { flex-direction: column; }
+  .commands > div { grid-template-columns: minmax(0, 1fr); }
+  .get .copyable pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   main, .bar, .foot { padding: 0 var(--s2); }
   .hero { padding-top: var(--s4); }
   .row { flex-direction: column; }
@@ -249,3 +286,8 @@ input:focus, textarea:focus { outline: none; border-color: var(--blood); }
   .hero .ghost { transform: none; }
   .ghost .eye { transition: none; }
 }
+.code .copyable pre { border: 0; background: none; padding: 0.6rem 0.8rem; }
+.code > h2 + p, .cant > h2 + ul { margin-top: var(--s2); }
+.proof td { white-space: nowrap; }
+@media (max-width: 520px) { .bar { padding-top: var(--s2); } .proof tbody tr:first-child td { font-size: 0.72rem; } .foot { padding-top: var(--s4); padding-bottom: var(--s4); } }
+.code .copyable + p { margin-top: var(--s2); }

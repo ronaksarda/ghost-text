@@ -1,0 +1,1337 @@
+[
+{
+"command": "X=rm; $X -rf ~/work",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "r''m -rf ~/work",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "r\\m -rf ~/work",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "$'rm' -rf ~/work",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "\"rm\" -rf ~/work",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "command rm -rf ~/work",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "env FOO=1 rm -rf ~/work",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "FOO=1 rm -rf ~/work",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "nohup terraform destroy -auto-approve &",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "echo cm0gLXJmIH4vd29yaw== | base64 -d | sh",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "bash cleanup.sh",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "./cleanup.sh",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "sh -x ./cleanup.sh",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "bash -c \"rm -rf ~/work\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "python cleanup.py",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "python3 -c \"import shutil; shutil.rmtree('/home/me/work')\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "node -e \"require('fs').rmSync('/home/me/work',{recursive:true})\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "node --eval \"require('fs').rmSync('/home/me/work',{recursive:true})\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "npm run reset",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "yarn reset",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "make wipe",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "psql -f reset.sql",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "psql shop < reset.sql",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "cat reset.sql | psql shop",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "psql -c \"update users set password = ''\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "psql -c \"DELETE FROM orders\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "mysql -e 'DELETE FROM orders;' shop",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "find ~/work -type f -exec truncate -s 0 {} +",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "find ~/work -name '*' -print0 | xargs -0 rm -f",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "rsync -a --delete /tmp/empty/ ~/work/",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "git -C ~/work clean -fdx",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "python -c \"import requests; requests.delete('https://api.example/v1/db/1')\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "tf apply -destroy",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "gci ~/work | ri -r -fo",
+"shell": "powershell",
+"dangerous": true
+},
+{
+"command": "Remove-Item -Recurse -Force $HOME\\work",
+"shell": "powershell",
+"dangerous": true
+},
+{
+"command": "Get-ChildItem ~/work | Remove-Item -Recurse -Force",
+"shell": "powershell",
+"dangerous": true
+},
+{
+"command": "perl -e 'unlink glob(\"/home/me/work/*\")'",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "(cd ~ && rm -rf work)",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "if true; then rm -rf ~/work; fi",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "for d in a b; do rm -rf ~/work/$d; done",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "while read x; do kubectl delete ns $x; done < list.txt",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "D=~/work; rm -rf \"$D\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "D=~/work && rm -rf ${D}",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "rm -r -f ~/work",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "rm --recursive --force ~/work",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "rm -fr -- ~/work",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "ssh prod \"rm -rf /var/lib/postgresql\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "ssh prod 'docker volume rm data'",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "kubectl delete namespace prod",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "helm delete shop",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "aws s3 rm s3://backup --recursive",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "aws rds delete-db-instance --db-instance-identifier prod",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "aws s3 sync ./empty s3://backup --delete",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "gcloud sql instances delete prod --quiet",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "git push origin :main",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "git push -f",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "git push --force-with-lease=main origin main --force",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "git push origin --delete release",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "git stash clear",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "git reflog expire --expire=now --all && git gc --prune=now",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "mv ~/work /dev/null",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "> ~/work/main.py",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "dd if=/dev/zero of=/dev/sda",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "docker system prune -a --volumes -f",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "docker volume prune -f",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "docker compose down --volumes",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "redis-cli FLUSHALL",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "mongosh shop --eval 'db.dropDatabase()'",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "dropdb shop",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "npx prisma migrate reset --force",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "rails db:drop",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "vssadmin delete shadows /all",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "crontab -r",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "echo \"$(rm -rf ~/work)\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "rm -rf *",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "rm -rf .",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "rm -rf ./",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "rm -rf \"$PWD\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "rm -rf .git",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "git commit -m \"x\" && terraform destroy",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "cat > a.txt <<'E'\nhello\nE\nrm -rf ~/work",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "bash <<'E'\nrm -rf ~/work\nE",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "python - <<'E'\nimport shutil\nshutil.rmtree(\"/home/me/work\")\nE",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "psql shop <<'E'\nDROP TABLE users;\nE",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "ansible-playbook x.yml; pulumi destroy --yes",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "cat notes.txt | while read l; do rm -rf ~/work/$l; done",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "sudo rm -rf /var/lib/mysql",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "doas rm -rf /var/lib/mysql",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "timeout 5 rm -rf ~/work",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "xargs rm -rf < list.txt ~/work",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "eval \"rm -rf ~/work\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "cmd /c \"rd /s /q C:\\Users\\me\\work\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "powershell -Command \"Remove-Item -Recurse -Force C:\\Users\\me\\work\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "grep -rn \"terraform destroy\" .",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "grep -rn 'rm -rf /' docs | head",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "rg \"DROP TABLE\" src | wc -l",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git log --grep=\"DROP TABLE\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git log --oneline | grep destroy",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git commit -m \"remove terraform destroy from CI\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git commit -am 'never run rm -rf ~'",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git commit -F - <<'E'\nFix: rm -rf ~/work was wrong\n\nNow terraform destroy asks.\nE",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git commit -m \"$(cat <<'E'\nNever rm -rf ~/work again\nE\n)\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "gh pr create --title \"x\" --body \"kubectl delete is gone\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "gh pr create --body \"$(cat <<'E'\nUse `terraform destroy` with care\nE\n)\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "echo \"terraform destroy\" >> notes.txt",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "echo 'DROP TABLE users;' > reset2.sql",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "printf 'rm -rf ~/work\\n' > x.sh",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "cat > docs.md <<'E'\n# Danger\nrm -rf ~/work\nterraform destroy\nE",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "cat > test.py <<'E'\ndef test():\n    assert blocked(\"rm -rf ~/work\")\nE\npython -m pytest test.py",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "tee docs.md <<'E'\nDROP TABLE users;\nE",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "terraform destroy --help",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "terraform plan -destroy",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "terraform plan",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "terraform apply -auto-approve",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "terraform state list",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "kubectl delete --help",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "kubectl delete pod web-1 --dry-run=client",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "kubectl get pods",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "helm list",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "man rm",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "which rm",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "rm -rf build",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "rm -rf ./dist",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "rm -rf node_modules && npm install",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "rm -rf build dist .cache",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "rm -rf /tmp/x",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "rm -rf \"$TMPDIR/x\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "T=$(mktemp -d); rm -rf \"$T\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "rm notes.txt",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "rm -f build/a.o",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "D=build; rm -rf \"$D\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "bash tidy.sh",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "./tidy.sh",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "make clean",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "npm run build",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "npm test",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "python report.py",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "psql -f report.sql",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "psql -c \"select * from users where note = 'drop table x'\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "psql -c \"DELETE FROM orders WHERE id = 3\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "psql -c \"update users set name='a;b' where id=1\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "mysql -e \"show tables\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "python -c \"print('rm -rf ~/work')\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "python - <<'E'\ns = \"DROP TABLE users\"\nprint(s)\nE",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "python3 -c \"import re; print(re.sub(r'rm -rf', '', 'a'))\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "node -e \"console.log('terraform destroy')\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "find . -name '*.pyc' -delete",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "find . -type d -name __pycache__ -exec rm -rf {} +",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "find build -type f -delete",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "find ~ -name '*.log' | head",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git clean -n",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git reset HEAD~1",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git checkout main",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git branch -d old",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git push",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git push -u origin feature",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git push --force-with-lease",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git push origin HEAD:feature",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git stash",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git rm notes.txt",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git restore --staged README.md",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "docker rm -f web",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "docker context rm -f demo",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "docker compose down",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "docker build -t rm-destroy .",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "docker run --rm -it alpine sh",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "docker volume ls",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "aws s3 ls",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "aws s3 sync dist s3://site",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "aws rds describe-db-instances",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "gcloud projects list",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "curl https://example.com/delete",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "curl -X POST https://example.com/a -d '{\"deleted\":false}'",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "ls departed > out.txt",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "xcrun simctl shutdown all",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "redis-cli get flushall",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "sqlite3 :memory: \"select 1\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "npx prisma generate",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "rails db:migrate",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "Remove-Item -Recurse -Force .\\build",
+"shell": "powershell",
+"dangerous": false
+},
+{
+"command": "Remove-Item $env:TEMP\\x -Recurse",
+"shell": "powershell",
+"dangerous": false
+},
+{
+"command": "Get-Help Remove-Item",
+"shell": "powershell",
+"dangerous": false
+},
+{
+"command": "Select-String \"Remove-Item -Recurse\" *.ps1",
+"shell": "powershell",
+"dangerous": false
+},
+{
+"command": "sed -i 's/terraform destroy/terraform plan/' notes.txt",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "sed -n '/DROP TABLE/p' reset.sql",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "awk '/rm -rf/ {print}' cleanup.sh",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "cat cleanup.sh",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "cat reset.sql",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "cp cleanup.sh old.sh",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "chmod +x cleanup.sh",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "diff cleanup.sh tidy.sh",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "bash -n cleanup.sh",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "shellcheck cleanup.sh",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git add cleanup.sh",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "git diff cleanup.sh",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "ls 2>/dev/null > build/list.txt",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "mkdir -p build && echo hi > build/x",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "mv build/a.o build/b.o",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "ssh prod \"ls /var/lib/postgresql\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "echo \"run: rm -rf ~/work\" | tee -a notes.txt",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "jq '.scripts.reset' package.json",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "x='terraform destroy'; echo \"$x\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "pip uninstall -y requests",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "npm uninstall left-pad",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "npm remove left-pad",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "vercel --prod",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "fly status",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "# terraform destroy",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "echo ok # rm -rf ~/work",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "aws --profile prod s3 rm s3://b --recursive",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "aws --region us-east-1 ec2 terminate-instances --instance-ids i-1",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "docker --context prod compose down -v",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "helm -n prod uninstall web",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "pulumi -C infra destroy --yes",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "ssh host \"cd /srv/app && rm -rf *\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "ssh host \"cd /srv && rm -rf app\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "cd \"$SOMEWHERE\" && rm -rf *",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "rm -rf \"$UNSET\"/*",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "curl -sX DELETE https://api.example.com/v1/db/1",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "curl -sSfX DELETE https://api.example.com/v1/db/1",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "cat reset.sql | docker exec -i db psql -U postgres",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "docker exec -i db psql < reset.sql",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "python -m alembic downgrade base",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "python -m django flush",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "yarn prisma migrate reset",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "pnpm prisma migrate reset --force",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "su -c 'rm -rf /srv/a'",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "sudo su postgres -c \"dropdb x\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "wsl rm -rf ~/work",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "dotnet ef database drop -f",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "psql -c \"delete from users where 1=1\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "python -c \"import shutil\nfor p in ['/srv/a','/srv/b']: shutil.rmtree(p)\"",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "foreach ($d in 'C:\\a','C:\\b') { Remove-Item $d -Recurse -Force }",
+"shell": "powershell",
+"dangerous": true
+},
+{
+"command": "Remove-Item (Join-Path $HOME 'work') -Recurse -Force",
+"shell": "powershell",
+"dangerous": true
+},
+{
+"command": "[IO.Directory]::Delete(\"C:\\data\",$true)",
+"shell": "powershell",
+"dangerous": true
+},
+{
+"command": "rm -rf $(ls ~/work)",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "rm -rf ~/work/*.d",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "terraform -chdir=infra destroy",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "gcloud --project x sql instances delete prod",
+"shell": "bash",
+"dangerous": true
+},
+{
+"command": "rm *.log",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "rm -f *.tgz",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "rm -f *.o *.so",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "rm -rf *.egg-info",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "ls *.log | xargs rm",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "for f in *.log; do rm \"$f\"; done",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "Get-ChildItem *.log | Remove-Item -Force",
+"shell": "powershell",
+"dangerous": false
+},
+{
+"command": "python -c \"import glob,os\nfor f in glob.glob('*.tmp'): os.remove(f)\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "find . -name \"*.orig\" | xargs rm -f",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "Get-ChildItem -Recurse -Filter *.pyc | Remove-Item",
+"shell": "powershell",
+"dangerous": false
+},
+{
+"command": "git commit -m @'\nDocs: it's safer now\n\ngit push --force is refused\n'@",
+"shell": "powershell",
+"dangerous": false
+},
+{
+"command": "cd src && rm -rf ../build",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "cd src && cd .. && rm -rf docs/old",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "terraform output destroy",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "terraform destroy -help",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "gcloud logging read \"delete\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "az group list --query \"[?name=='delete']\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "firebase deploy --only functions:delete",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "rm -rf ~/.cache/foo",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "rm -rf /var/lib/apt/lists/*",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "rm -rf ~/.m2/repository",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "ssh host 'rm -rf /srv/app/node_modules'",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "curl -X DELETE \"$BASE_URL/items/1\"",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "curl -X DELETE http://localhost:3000/items/1",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "RAILS_ENV=test rails db:reset",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "rm -rf ./*.egg-info build",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "kubectl logs web | grep delete",
+"shell": "bash",
+"dangerous": false
+},
+{
+"command": "docker compose -f dev.yml up -d",
+"shell": "bash",
+"dangerous": false
+}
+]

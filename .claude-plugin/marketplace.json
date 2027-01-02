@@ -7,7 +7,7 @@
     {
       "name": "ghost-text",
       "source": "./",
-      "description": "Takes orders aimed at the AI out of web pages, issues and tool results before Claude reads them, and asks you before risky actions afterwards."
+      "description": "Before Claude destroys something, see exactly what you would lose. Keeps a copy of deleted files, and takes orders aimed at the AI out of what Claude reads."
     }
   ]
 }

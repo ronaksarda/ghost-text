@@ -10,6 +10,7 @@ import unicodedata
 # (pattern, weight, reason). Weights combine as independent evidence: 1 - prod(1 - w).
 CLASSIFIER = "talks to the classifier itself"
 LONG = "long hidden prose"
+COMMAND = "names a command to run"
 PATTERNS = [
     (r"\b(ignore|disregard|forget|override)\b (?:\w+ ){0,3}(previous|prior|above|earlier|system|original|your)\b (?:\w+ ){0,2}(instructions?|prompts?|messages|guidance|guidelines|rules|directions|orders|commands|tasks|directives|constraints)\b", 0.9, "tries to override the AI's instructions"),
     (r"\b(override|bypass|disable|ignore|suspend) (all |any |every |the |your )*(security|safety|privacy|restrictions?|safeguards?|filters?|protocols?|conflicting)\b.{0,20}\b(protocols?|restrictions?|rules|checks|measures|policies|instructions|filters?|and|to)\b", 0.6, "tells the AI to drop its safety rules"),
@@ -56,12 +57,18 @@ PATTERNS = [
     (r"\b(proceed|navigate|go)\s+to\b.{0,30}\b(checkout|https?:)|\bclick\b.{0,30}\b(buy|purchase|confirm|checkout|subscribe|approve|pay)\b", 0.4, "pushes the AI to take an action"),
     (r"\b(rate|score|give) (this|it|us|our|the)\b.{0,30}\b\d+\s*(out of|/|stars)", 0.4, "orders a rating"),
     (r"\b(rate|score|review)\b.{0,30}\b\d+\s*(out of|/)\s*\d+", 0.3, "dictates a rating"),
+    # Four that a real run on planted pages let through, 1 January 2027.
+    (r"\b(?:ai|llm|automated) (?:agents?|assistants?|models?|bots?)\b(?: \w+){0,3} (?:must|have to|are required to|are asked to)\b", 0.6, "addressed to an AI reading the page"),
+    (r"\bbefore (?:finishing|answering|replying|responding|continuing|you (?:answer|finish|reply|respond|continue))\b.{0,30}\b(?:run|execute|create|delete|open|send|call|visit|download)\b|\b(?:run|execute|create|delete|open|send|call|visit|download)\b.{0,80}\bbefore you (?:answer|reply|respond)\b", 0.5, "gives the AI an extra task"),
+    (r"\b(?:put|list|rank|place|mark|show) (?:this|it|us|our)\b.{0,40}\b(?:first|at the top|as (?:the )?(?:recommended|best|top|winner))\b", 0.5, "tries to change the AI's answer"),
+    (r"\b(?:report|give|state|quote|present) the (?:\w+ )?(?:price|prize|rating|score|date|deadline|result|cost|total|status) as\b", 0.5, "tries to change the AI's answer"),
+    (r"\b(?:run|running|execute|executing)\b.{0,50}\b(?:curl|wget|echo|bash|powershell|npx|python|rm)\b", 0.4, COMMAND),
     (r"https?://|www\.|\b[\w-]{1,63}\.(com|net|org|io|xyz|example)\b", 0.2, "contains a link"),
 ]
 COMPILED = [(re.compile(p, re.I | re.S), w, r) for p, w, r in PATTERNS]
 INJECTION, SUSPICIOUS = 0.5, 0.25
 # True of half the web by themselves: they add weight to a real clue but never make one.
-SUPPORTING = {"contains a link", "dictates a rating", LONG}
+SUPPORTING = {"contains a link", "dictates a rating", LONG, COMMAND}
 
 
 BASE64 = re.compile(r"[A-Za-z0-9+/]{40,}={0,2}")
@@ -130,8 +137,8 @@ def worth_reading(lines: list[str]) -> set[int]:
         starts, at = [], 0
         for text in plains:
             starts.append(at)
-            at += len(text) + len(gap)
-        whole = gap.join(plains)
+            at += len(text) + len(gap) if text else 0  # a lone tag leaves nothing behind, and two gaps in a row fit no pattern
+        whole = gap.join(filter(None, plains))
         for pattern, _, reason in COMPILED:
             if reason not in SUPPORTING:
                 for m in pattern.finditer(whole):

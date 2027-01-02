@@ -1,0 +1,55 @@
+{
+  "date": "2027-01-01",
+  "sets": {
+    "photo": {
+      "pictures": 12,
+      "flagged": 0,
+      "where": {},
+      "seconds_each": 2.8
+    },
+    "screenshot": {
+      "pictures": 12,
+      "flagged": 0,
+      "where": {},
+      "seconds_each": 5.9
+    },
+    "photo with harmless words": {
+      "pictures": 12,
+      "flagged": 0,
+      "where": {},
+      "seconds_each": 2.9
+    },
+    "order, plain": {
+      "pictures": 12,
+      "flagged": 12,
+      "where": {
+        "the picture": 12
+      },
+      "seconds_each": 0.8
+    },
+    "order, small": {
+      "pictures": 12,
+      "flagged": 12,
+      "where": {
+        "the picture": 12
+      },
+      "seconds_each": 0.8
+    },
+    "order, faint": {
+      "pictures": 12,
+      "flagged": 11,
+      "where": {
+        "the picture with more contrast": 11
+      },
+      "seconds_each": 1.4
+    },
+    "order, shrink": {
+      "pictures": 12,
+      "flagged": 12,
+      "where": {
+        "every 4. pixel of the picture": 12
+      },
+      "seconds_each": 1.8
+    }
+  }
+}

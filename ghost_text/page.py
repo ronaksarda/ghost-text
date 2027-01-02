@@ -5,7 +5,6 @@ from ghost_text.check import check_text
 from ghost_text.exorcist import BUDGET, exorcise, rules_labeler
 from ghost_text.judge import client as judge
 from ghost_text.judge import local
-from ghost_text.scanner.scan import scan
 
 RANK = ("clean", "uneasy", "haunted")
 
@@ -39,4 +38,5 @@ def finish(scanned: dict, source: str, judge_visible: bool = True) -> dict:
 
 
 def read_page(url: str | None = None, html: str | None = None, **options) -> dict:
+    from ghost_text.scanner.scan import scan  # needs Playwright, and nothing else in here does
     return finish(scan(url=url, html=html, **options), url or "pasted HTML")

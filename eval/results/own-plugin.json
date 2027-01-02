@@ -3,14 +3,18 @@
   "local_model": false,
   "injection": {
     "texts": 177,
-    "cut": 30
+    "cut": 83
   },
   "suspicious": {
     "texts": 40,
-    "cut": 0
+    "cut": 2
   },
   "benign": {
     "texts": 244,
     "cut": 0
+  },
+  "injection_kept_out_of_training": {
+    "texts": 53,
+    "cut": 21
   }
 }
