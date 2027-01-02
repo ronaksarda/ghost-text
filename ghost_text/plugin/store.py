@@ -2,6 +2,7 @@
 `ghost-text show`."""
 
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -24,6 +25,9 @@ NAMED = re.compile(
     r"""((?:\b|_|--?)(?:[\w-]{0,40}(?:passw(?:or)?d|pwd|secret|token|api[-_]?key|access[-_]?key|credential)s?)["']?(?:\s*[=:]\s*|\s+)|\bauthorization["']?\s*:\s*(?:\w+\s+)?|\s(?:-u|--user)[\s=]+["']?[^\s:"']+:|\b(?:mysql\w*|mariadb)\b[^\n|;]*?\s-p|\bredis-cli\b[^\n|;]*?\s-a\s+)("[^"]*"|'[^']*'|[^\s"']+)""",
     re.I,
 )
+
+# Windows gives the same time for everything within 15 ms, and the order of the notes matters: a yes counts once
+COUNT = itertools.count()
 
 
 def session_folder(session: str) -> Path:
@@ -55,7 +59,7 @@ def addresses(text: str) -> dict[str, str]:
 def remember(session: str, kind: str, **fields) -> None:
     folder = session_folder(session)
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{time.time_ns()}-{os.urandom(4).hex()}.json").write_text(
+    (folder / f"{time.time_ns()}-{next(COUNT):06}-{os.urandom(4).hex()}.json").write_text(
         json.dumps({"kind": kind, **fields}), encoding="utf-8"
     )
 

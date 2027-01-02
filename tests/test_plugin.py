@@ -773,3 +773,10 @@ def test_timeline_says_what_ran_and_hides_keys(data, tmp_path):
         and lines[3]["what"].replace("\\", "/") == "src/a.py"
     )
     assert not any(k in text for k in ("sk-test", "abcdefghijklmnop", "hunter2pass"))
+
+
+def test_notes_of_the_same_moment_keep_their_order(monkeypatch):
+    monkeypatch.setattr(store.time, "time_ns", lambda: 1)
+    for k in range(30):
+        store.remember("s", "let", call=f"c{k}")
+        assert store.history("s")["let"] == f"c{k}"
