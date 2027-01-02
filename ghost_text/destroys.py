@@ -21,6 +21,7 @@ from pathlib import Path
 
 LONGEST = 100_000  # characters of one command that are read
 DEEPEST = 5  # a script that starts a script that starts a script ...
+TEMPORARY = ("/tmp", "/var/tmp", "/private/tmp")
 UNKNOWN = "\0"  # stands for a part of a word that can't be known without running something
 
 DATABASE, CLOUD, SERVICE, HISTORY, DISK = ("deletes data from a database", "deletes something in the cloud or in containers", "deletes something on another service",
@@ -360,6 +361,8 @@ class Look:
         target = re.sub(r"^~(?=[/\\]|$)", lambda m: Path.home().as_posix(), target.removeprefix("Filesystem::"))
         target = re.sub(r"^%(USERPROFILE|HOME)%", lambda m: Path.home().as_posix(), target, flags=re.I)
         target = re.sub(r"^%(TEMP|TMP)%", lambda m: tempfile.gettempdir(), target, flags=re.I)
+        if os.name != "nt" and (self.powershell or re.match(r"[A-Za-z]:\\", target)):  # a Windows path, looked at on another system
+            target = re.sub(r"^(?=[A-Za-z]:/)", "/", target.replace("\\", "/"))
         cut = min((target.find(c) for c in "*?[" + UNKNOWN if c in target), default=-1)
         kind = "" if cut < 0 else "var" if target[cut] == UNKNOWN else "glob"
         if target.startswith("~"):
@@ -395,7 +398,7 @@ class Look:
             return kind in ("var", "some") or (kind == "glob" and not whole)  # ./$x is something in the project, not all of it
         if home.startswith(key.rstrip("/\\") + os.sep):
             return False
-        for temp in (Path(tempfile.gettempdir()), self.home / "/tmp", self.home / "/var/tmp", self.home / "/private/tmp"):
+        for temp in (Path(tempfile.gettempdir()), *(self.home / t for t in TEMPORARY)):
             temp = os.path.normcase(os.path.normpath(temp))
             if key.startswith(temp + os.sep) or (key == temp and kind):
                 return True

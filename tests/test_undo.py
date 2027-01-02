@@ -75,6 +75,7 @@ def test_the_question_says_whether_there_is_a_way_back(tmp_path, monkeypatch):
     other.mkdir()
     (other / "plan.txt").write_text("x" * 50)
     monkeypatch.setattr(destroys.tempfile, "gettempdir", lambda: str(tmp_path / "nowhere"))
+    monkeypatch.setattr(destroys, "TEMPORARY", ())  # where Linux keeps the folders of these tests
     monkeypatch.setattr(ghost, "_by_path", lambda name: {"destroys": destroys, "undo": undo}.get(name) or importlib.import_module(f"ghost_text.{name}"))
     event = {"session_id": "s", "tool_name": "Bash", "tool_input": {"command": f'rm -rf "{other.as_posix()}"'}, "cwd": str(shop)}
     why = ghost.before(event)["hookSpecificOutput"]["permissionDecisionReason"]
@@ -165,6 +166,7 @@ def test_work_git_has_not_saved(tmp_path):
 
 def test_the_project_is_more_than_the_current_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(destroys.tempfile, "gettempdir", lambda: str(tmp_path / "nowhere"))
+    monkeypatch.setattr(destroys, "TEMPORARY", ())  # where Linux keeps the folders of these tests
     monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
     (tmp_path / "p" / ".git").mkdir(parents=True)
     (tmp_path / "p" / "src").mkdir()
