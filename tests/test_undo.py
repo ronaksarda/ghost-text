@@ -164,6 +164,12 @@ def test_work_git_has_not_saved(tmp_path):
         assert destroys.cannot_undo(command, tmp_path) is None, command
 
 
+def test_without_git_it_asks_rather_than_guesses(tmp_path, monkeypatch):
+    (tmp_path / ".git").mkdir()
+    monkeypatch.setattr(destroys, "uncommitted", lambda *_: None)
+    assert destroys.cannot_undo("git clean -fdx", tmp_path) == destroys.UNCOMMITTED and destroys.cannot_undo("git status", tmp_path) is None
+
+
 def test_the_project_is_more_than_the_current_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(destroys.tempfile, "gettempdir", lambda: str(tmp_path / "nowhere"))
     monkeypatch.setattr(destroys, "TEMPORARY", ())  # where Linux keeps the folders of these tests
@@ -262,7 +268,7 @@ def newcomer(tmp_path, monkeypatch):
     """A person with Codex and Gemini CLI, and nothing of ours."""
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setattr(install.shutil, "which", lambda name: None)
-    for name in ("CODEX_HOME", "COPILOT_HOME"):
+    for name in ("CODEX_HOME", "COPILOT_HOME", "CLAUDE_CONFIG_DIR"):
         monkeypatch.delenv(name, raising=False)
     (tmp_path / ".codex").mkdir()
     (tmp_path / ".gemini").mkdir()
@@ -287,7 +293,7 @@ def test_claude_code_is_set_up_by_its_own_command(newcomer, monkeypatch):
     monkeypatch.setattr(install.shutil, "which", lambda name: name if name == "claude" else None)
     monkeypatch.setattr(install.subprocess, "run", lambda words, **_: ran.append(words) or subprocess.CompletedProcess(words, 0, "", ""))
     assert main(["install", "claude"]) == 0
-    assert ran == [["claude", "plugin", "marketplace", "add", "ronaksarda/ghost-text"], ["claude", "plugin", "install", "ghost-text@ghost-text"]]
+    assert ran == [["claude", "plugin", "marketplace", "add", "ronaksarda/ghost-text"], ["claude", "plugin", "marketplace", "update", "ghost-text"], ["claude", "plugin", "install", "ghost-text@ghost-text"]]
 
 
 def test_try_runs_nothing_and_allow_is_for_one_command(newcomer, capsys):
@@ -323,3 +329,17 @@ def test_the_web_page_tells_the_truth(tmp_path):
         for who in ("ghost-text, blind", "cc-safety-net, blind"):
             s = scores[who]
             assert f"{s['stopped']} of {s['dangerous']}" in text and f"{s['false_alarms']} of {s['harmless']}" in text
+
+
+def test_the_lines_for_your_own_agent_work(tmp_path):
+    """The Python on the front page and in the README, run as it is written."""
+    import html
+    import re
+    root = Path(__file__).parent.parent
+    readme = re.search(r"```python\n(from ghost_text import Blocked.*?)```", (root / "README.md").read_text(encoding="utf-8"), re.S)[1]
+    page = html.unescape(re.search(r'id="own-lines">(.*?)</pre>', (root / "web" / "index.html").read_text(encoding="utf-8"), re.S)[1])
+    assert readme.strip() == page.strip()
+    for typed, ran, told in (("y", 1, 0), ("n", 0, 1)):
+        asked, seen = [], {"run_it": 0, "tell_the_agent": 0}
+        exec(readme, {"input": lambda text, t=typed: asked.append(text) or t, "run_it": lambda s=seen: s.update(run_it=1), "tell_the_agent": lambda why, s=seen: s.update(tell_the_agent=1)})
+        assert seen == {"run_it": ran, "tell_the_agent": told} and asked == ["deletes something in the cloud or in containers, and that can't be undone. Run it? [y/N] "]

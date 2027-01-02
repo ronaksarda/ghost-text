@@ -83,7 +83,8 @@ def put_in(agent: str, remove: bool = False, project: Path | None = None) -> str
         out = claude("uninstall", PLUGIN)
     else:
         claude("marketplace", "add", "ronaksarda/ghost-text")  # says no when it is there already
-        out = claude("install", PLUGIN)
+        claude("marketplace", "update", "ghost-text")
+        out = claude("update" if is_in("claude") else "install", PLUGIN)
     if out.returncode:
         raise OSError((out.stderr or out.stdout).strip().splitlines()[-1] if (out.stderr or out.stdout).strip() else "its plugin command failed")
     return THEN[agent]
@@ -92,7 +93,7 @@ def put_in(agent: str, remove: bool = False, project: Path | None = None) -> str
 def is_in(agent: str) -> bool:
     try:
         if agent == "claude":
-            return PLUGIN in json.loads((Path.home() / ".claude" / "plugins" / "installed_plugins.json").read_text(encoding="utf-8")).get("plugins", {})
+            return PLUGIN in json.loads((Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "plugins" / "installed_plugins.json").read_text(encoding="utf-8")).get("plugins", {})
         return _ours(json.loads(where(agent, Path.home()).read_text(encoding="utf-8-sig")).get("hooks", {}))
     except (OSError, ValueError, AttributeError):
         return False

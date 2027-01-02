@@ -61,8 +61,8 @@ def main() -> int:
     print("""
 That is all it does: clean what strangers write, and ask a person before the agent acts on it.
 
-  In Claude Code      /plugin install ghost-text --marketplace ronaksarda/ghost-text
-  In your own agent   from ghost_text import Guard
-  For an MCP server   ghost-text wrap -- npx some-mcp-server
-  In any language     ghost-text serve""")
+  In the coding agents on this computer   ghost-text install
+  In your own agent                       from ghost_text import Guard
+  For an MCP server                       ghost-text wrap -- npx some-mcp-server
+  In any language                         ghost-text serve""")
     return 0

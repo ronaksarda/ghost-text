@@ -36,6 +36,9 @@ class Decision:
     reasons: list[str] = field(default_factory=list)
     args: dict = field(default_factory=dict)
 
+    def __str__(self) -> str:
+        return "; ".join(self.reasons)
+
 
 def _flat(value) -> str:
     if isinstance(value, dict):

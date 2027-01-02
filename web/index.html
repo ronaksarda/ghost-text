@@ -158,7 +158,7 @@ ghost-text install</pre><button type="button" class="btn btn-go" data-copy="inst
     <p>Put one line in front of whatever runs its commands.</p>
     <div class="copyable"><pre id="own-lines">from ghost_text import Blocked, Guard
 
-guard = Guard(approve=lambda d: input(f"{d.reasons} Run it? [y/N] ") == "y")
+guard = Guard(approve=lambda d: input(f"{d}. Run it? [y/N] ") == "y")
 
 try:
     guard.command("terraform destroy", folder=".")   # returns when it is fine

@@ -76,7 +76,7 @@ It is a small test. It covers databases and cloud tools, which cc-safety-net doe
 ```python
 from ghost_text import Blocked, Guard
 
-guard = Guard(approve=lambda d: input(f"{d.reasons} Run it? [y/N] ") == "y")
+guard = Guard(approve=lambda d: input(f"{d}. Run it? [y/N] ") == "y")
 
 try:
     guard.command("terraform destroy", folder=".")   # returns when it is fine

@@ -188,7 +188,7 @@ def _undo(a) -> int:
     if not a.copy:
         for c, _ in every:
             print(f"{c['id']}   {len(c['files']):>5,} files {c['bytes'] / 1e6:>8,.1f} MB   {plain(c.get('project', ''))}   {plain(c.get('command', ''))[:90]}")
-        print("Bring one back: undo NAME, or undo last" if every else "Nothing was deleted yet, so there is nothing to bring back")
+        print("Bring one back: ghost-text undo NAME, or ghost-text undo last" if every else "Nothing was deleted yet, so there is nothing to bring back")
         return 0
     out = put_back(a.copy, next((s for c, s in every if a.copy in ("last", c["id"])), stores[0]))
     print(f"{len(out['restored']):,} of {len(out['files']):,} files put back" + (". The others were still there and the same" if len(out["restored"]) < len(out["files"]) else ""))

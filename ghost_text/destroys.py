@@ -800,6 +800,8 @@ class Look:
                 only = []  # a pattern: any changed file may be meant
             ignored = verb == "clean" and any(re.match(r"-\w*[xX]", f) for f in flags)
             changed = self.changed(where, kind, ignored, only) if where else None
+            if changed is None and where and self.exists(self.home / ".git"):  # git is missing or too slow: better to ask than to guess
+                return self.add(UNCOMMITTED)
             if changed is None:  # not a repository we can look into
                 changed = [where] if where and os.path.normcase(where) != os.path.normcase(self.home) and not self.stays(str(where)) else []
             if changed:
