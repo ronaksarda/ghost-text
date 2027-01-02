@@ -3,6 +3,7 @@
 Looks for invisible Unicode in every text file, and for comments aimed at an AI in files that get rendered.
 Rules only: it runs in CI with no model, no network and no browser.
 """
+
 import re
 import subprocess
 from fnmatch import fnmatch
@@ -21,8 +22,11 @@ def files(root: Path) -> list[Path]:
     if root.is_file():
         return [root]
     try:  # what git tracks or would track: skips node_modules, .venv and build output
-        out = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-                             capture_output=True, check=True).stdout.decode("utf-8")
+        out = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            capture_output=True,
+            check=True,
+        ).stdout.decode("utf-8")
         return [root / name for name in out.split("\0") if name]
     except (OSError, subprocess.CalledProcessError):
         return [p for p in root.rglob("*") if p.is_file() and ".git" not in p.parts]
@@ -67,5 +71,7 @@ def scan_repo(root: str | Path, exclude: list[str] = ()) -> dict:
             skipped.append(name)
             continue
         checked += 1
-        findings += [{"file": name, **f} for f in scan_text(data.decode("utf-8", "replace"), path.suffix.lower() in RENDERED)]
+        findings += [
+            {"file": name, **f} for f in scan_text(data.decode("utf-8", "replace"), path.suffix.lower() in RENDERED)
+        ]
     return {"files": checked, "too_big": skipped, "findings": findings}

@@ -1,6 +1,6 @@
 # What it does, in detail
 
-Written for Claude Code. In Codex, Gemini CLI, Copilot CLI and Cursor it is the same code, with the differences in [agents.md](agents.md#codex-gemini-cli-copilot-cli-and-cursor).
+Written for Claude Code. In Codex, Gemini CLI, Copilot CLI and Cursor it is the same code, with the differences in [agents.md](agents.md#codex-gemini-cli-copilot-cli-antigravity-and-cursor).
 
 Needs Python 3.11+ and Claude Code 2.1.121+, and on Windows also [Git for Windows](https://git-scm.com/download/win). On a version below 2.1.275, run `/plugin marketplace add ronaksarda/ghost-text`, then `/plugin install ghost-text@ghost-text`.
 
@@ -16,8 +16,10 @@ In a session: `/ghost-text:show` opens the live page, `/ghost-text:undo` brings 
 | Hooks, MCP servers or editor tasks of the project that changed since last time | You are told at the start, and risky commands ask |
 | Risky commands: `rm -rf`, `git push`, publishing, installing a named package, sending data, printing secrets | Needs your yes once such an order was found, even with permission prompts switched off |
 | An address that came from a page, not from you | Needs your yes when a risky command uses it |
+| Claude changed code and wants to stop without having run a test since | It is told once, with the project's own test command. Quiet when the project has no tests. Changes made by a shell command are not seen |
+| The same command failed 3 times with the same error | Claude and you are told, once |
 
-It costs about 0.2 seconds for a command or a file, and 0.4 to 1.7 seconds for a stranger's text of 1 to 60 kB (laptop with an Intel i7-1165G7). Sites you trust go into the plugin's settings. What was taken out is kept for you (up to 500 characters of each piece) in `removed.log` in the plugin's data folder.
+It costs about 0.2 seconds for a command or a file, and 0.4 to 1.7 seconds for a stranger's text of 1 to 60 kB (laptop with an Intel i7-1165G7). Sites you trust go into the plugin's settings. The last two rows can be switched off there, each by itself. Whether they help has not been measured yet. What was taken out is kept for you (up to 500 characters of each piece) in `removed.log` in the plugin's data folder.
 
 ## What it can't do
 

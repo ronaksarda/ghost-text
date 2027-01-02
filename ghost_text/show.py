@@ -2,6 +2,7 @@
 
 It reads the plugin's timeline, or the log of a Guard. Only this computer can open it, and nothing leaves it.
 """
+
 import json
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,9 +15,22 @@ MOST = 1500  # newest lines sent to the page
 def _from_guard(e: dict) -> dict:
     """A line of Guard's log in the form of the plugin's timeline. It has no commands in it, by design."""
     if e["event"] == "read":
-        return {"time": e["time"], "project": e.get("agent", ""), "tool": "read", "what": e["source"], "state": "cut" if e["removed"] else "read", "cut": e["removed"]}
+        return {
+            "time": e["time"],
+            "project": e.get("agent", ""),
+            "tool": "read",
+            "what": e["source"],
+            "state": "cut" if e["removed"] else "read",
+            "cut": e["removed"],
+        }
     if e["event"] == "action":
-        return {"time": e["time"], "project": e.get("agent", ""), "tool": e["tool"], "what": e["risk"], "state": {"allow": "ran", "ask": "asked", "block": "asked"}[e["action"]]}
+        return {
+            "time": e["time"],
+            "project": e.get("agent", ""),
+            "tool": e["tool"],
+            "what": e["risk"],
+            "state": {"allow": "ran", "ask": "asked", "block": "asked"}[e["action"]],
+        }
     return {}
 
 
@@ -56,7 +70,8 @@ def serve(paths: list[Path], port: int = 8765, open_page: bool = True) -> None:
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            if self.headers.get("Host", "").split(":")[0] not in ("127.0.0.1", "localhost"):  # another site's name pointed at this computer
+            # another site's name pointed at this computer
+            if self.headers.get("Host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
                 return self.send_error(403)
             if self.path == "/data":
                 body, kind = json.dumps(entries(*paths)).encode(), "application/json"
@@ -65,8 +80,16 @@ def serve(paths: list[Path], port: int = 8765, open_page: bool = True) -> None:
             else:
                 return self.send_error(404)
             self.send_response(200)
-            for name, value in (("Content-Type", kind), ("Content-Length", str(len(body))), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
-                                ("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'")):
+            for name, value in (
+                ("Content-Type", kind),
+                ("Content-Length", str(len(body))),
+                ("Cache-Control", "no-store"),
+                ("X-Content-Type-Options", "nosniff"),
+                (
+                    "Content-Security-Policy",
+                    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'",
+                ),
+            ):
                 self.send_header(name, value)
             self.end_headers()
             self.wfile.write(body)

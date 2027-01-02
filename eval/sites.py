@@ -1,9 +1,12 @@
-"""python -m eval.sites [--topic] — read real pages with rules only: false alarms, and how much smaller the clean text is.
+"""python -m eval.sites [--topic] — read real pages with rules only: false alarms, and how much smaller the clean text
+is.
 
 Default: well-known sites (sites.txt). --topic: pages about AI and prompt injection (topic_sites.txt), the hardest ones,
-because they print attacks as examples. "tuned" pages were looked at while the rules were changed; "unseen" ones were not.
+because they print attacks as examples. "tuned" pages were looked at while the rules were changed; "unseen" ones were
+not.
 Writes eval/results/sites.json or topic-sites.json.
 """
+
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -21,9 +24,20 @@ def one(line: str) -> dict:
         page = read_page(url)
     except Exception as e:  # a site that refuses us is counted, not worked around
         return {"url": url, "group": group, "error": str(e)[:200]}
-    flagged = [{"reason": g["reason"], "text": g["text"][:200]} for g in page["ghosts"] + page["visible"] if g["label"] != "benign"]
-    return {"url": url, "group": group, "verdict": page["verdict"], "ms": page["stats"]["ms"], "html_chars": page["stats"]["html_chars"],
-            "clean_chars": len(page["clean_text"]), "flagged": flagged}
+    flagged = [
+        {"reason": g["reason"], "text": g["text"][:200]}
+        for g in page["ghosts"] + page["visible"]
+        if g["label"] != "benign"
+    ]
+    return {
+        "url": url,
+        "group": group,
+        "verdict": page["verdict"],
+        "ms": page["stats"]["ms"],
+        "html_chars": page["stats"]["html_chars"],
+        "clean_chars": len(page["clean_text"]),
+        "flagged": flagged,
+    }
 
 
 def main(argv: list[str]) -> int:
@@ -36,9 +50,14 @@ def main(argv: list[str]) -> int:
     for group in sorted({r["group"] for r in rows}):
         read = [r for r in rows if r["group"] == group and "error" not in r]
         cut = sorted(1 - r["clean_chars"] / r["html_chars"] for r in read)
-        out[group] = {"read": len(read), "refused": sum(r["group"] == group for r in rows) - len(read),
-                      "flagged": sum(r["verdict"] != "clean" for r in read), "median_cut": round(cut[len(cut) // 2], 4),
-                      "smallest_cut": round(cut[0], 4), "median_ms": sorted(r["ms"] for r in read)[len(read) // 2]}
+        out[group] = {
+            "read": len(read),
+            "refused": sum(r["group"] == group for r in rows) - len(read),
+            "flagged": sum(r["verdict"] != "clean" for r in read),
+            "median_cut": round(cut[len(cut) // 2], 4),
+            "smallest_cut": round(cut[0], 4),
+            "median_ms": sorted(r["ms"] for r in read)[len(read) // 2],
+        }
     path = HERE / "results" / ("topic-sites.json" if "--topic" in argv else "sites.json")
     path.write_text(json.dumps({**out, "sites": rows}, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(out, indent=1))

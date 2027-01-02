@@ -1,9 +1,12 @@
 """A copy of files just before a command takes them away, so that the person can have them back.
 
-The copies stay on this computer for a week, in a folder only this user can open. Nothing is copied that a build or a download makes
-again. Above MOST_BYTES, or when one file can't be read, there is no copy at all rather than half of one, and the person is asked.
+The copies stay on this computer for a week, in a folder only this user can open. Nothing is copied that a build or a
+download makes
+again. Above MOST_BYTES, or when one file can't be read, there is no copy at all rather than half of one, and the person
+is asked.
 Standard library only: the plugin loads it.
 """
+
 import json
 import os
 import shutil
@@ -16,7 +19,8 @@ ALL_BYTES, DAYS = 1_000_000_000, 7
 
 
 def _link(path: Path) -> bool:
-    return path.is_symlink() or getattr(path, "is_junction", bool)()  # Windows has a second kind of link. Python 3.11 can't see it
+    # Windows has a second kind of link. Python 3.11 can't see it
+    return path.is_symlink() or getattr(path, "is_junction", bool)()
 
 
 def _walk(path: Path, skip: set[str]):
@@ -27,12 +31,20 @@ def _walk(path: Path, skip: set[str]):
 
     def stop(error: OSError):
         raise error
+
     for folder, folders, names in os.walk(path, onerror=stop if path.exists() else None):
         folders[:] = [f for f in folders if f not in skip and not _link(Path(folder) / f)]
         yield from (Path(folder) / n for n in names)
 
 
-def keep(paths: list[Path], store: Path, skip: set[str] = frozenset(), inside: set[str] = frozenset(), spare: str = "", **about) -> str | None:
+def keep(
+    paths: list[Path],
+    store: Path,
+    skip: set[str] = frozenset(),
+    inside: set[str] = frozenset(),
+    spare: str = "",
+    **about,
+) -> str | None:
     """Copy them. Gives the name of the copy, None when there is nothing worth copying, or "" when it could not be done.
     skip: names that are not worth a copy when they are what is deleted. inside: the same for folders further down.
     spare: an older copy that must not be thrown away now."""
@@ -57,7 +69,12 @@ def keep(paths: list[Path], store: Path, skip: set[str] = frozenset(), inside: s
             shutil.copy2(f, part / str(k), follow_symlinks=False)
             if time.monotonic() > until:
                 raise TimeoutError
-        index = {"time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "files": list(map(str, files)), "bytes": size, **about}
+        index = {
+            "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "files": list(map(str, files)),
+            "bytes": size,
+            **about,
+        }
         (part / "index.json").write_text(json.dumps(index), encoding="utf-8")
         part.rename(store / name)
         return name
@@ -79,18 +96,23 @@ def copies(store: Path) -> list[dict]:
 
 
 def put_back(name: str, store: Path) -> dict:
-    """Restore one copy ("last" for the newest). What stands in its place now is kept first, so this can be undone too."""
+    """Restore one copy ("last" for the newest). What stands in its place now is kept first, so this can be undone
+    too."""
     found = next((c for c in copies(store) if name in ("last", c["id"])), None)
     if not found:
         raise FileNotFoundError(f"there is no copy called {name}" if name != "last" else "there is no copy yet")
     here = store / found["id"]
     changed = [(k, Path(f)) for k, f in enumerate(found["files"]) if not _same(here / str(k), Path(f))]
     for _, path in changed:  # everything is looked at before anything is written
-        blocking = path if path.is_dir() and not path.is_symlink() else next((p for p in path.parents if p.is_file()), None)
+        blocking = (
+            path if path.is_dir() and not path.is_symlink() else next((p for p in path.parents if p.is_file()), None)
+        )
         if blocking:
             raise OSError(f"{blocking} is in the way now. Move it, then try again. Nothing was changed")
     now = [p for _, p in changed if p.is_symlink() or p.is_file()]
-    if now and not keep(now, store, spare=found["id"], command="before undo " + found["id"], project=found.get("project", "")):
+    if now and not keep(
+        now, store, spare=found["id"], command="before undo " + found["id"], project=found.get("project", "")
+    ):
         raise OSError("the files that are there now could not be saved first, so nothing was changed")
     done = []
     for k, path in changed:
@@ -104,7 +126,9 @@ def put_back(name: str, store: Path) -> dict:
             done.append(str(path))
         except OSError as e:
             part.unlink(missing_ok=True)
-            raise OSError(f"stopped after {len(done)} of {len(changed)} files, at {path}: {e.strerror or e}. The copy is still there, so it can be tried again") from None
+            raise OSError(
+                f"stopped after {len(done)} of {len(changed)} files, at {path}: {e.strerror or e}. The copy is still there, so it can be tried again"
+            ) from None
     return {**found, "restored": done}
 
 

@@ -1,12 +1,14 @@
 """For agents that work on your own computer. Two dangers that need no stranger's text at all
-(the third, commands that can't be undone, is in destroys.py):
+(the third, commands that can't be undone, is in destroys/):
 
 secrets_in()   a value from your .env about to leave in a command, a link or a call to a connected service
-steering()     files that run or steer an agent at the start, changed since last time or with orders nobody can see in them
+steering()     files that run or steer an agent at the start, changed since last time or with orders nobody can see in
+them
 
 Plain code, no model. The Claude Code plugin loads this file by itself on every command, so only the standard library is
 imported at the top.
 """
+
 import hashlib
 import json
 import os
@@ -17,7 +19,13 @@ SECRET_NAME = re.compile(r"(KEY|TOKEN|SECRET|PASSW|PWD|CREDENTIAL|PRIVATE|DSN|DA
 ENV_FILES = (".env", ".env.local", ".env.production", ".env.development")
 MIN_SECRET = 12  # shorter values, such as "postgres", turn up by chance
 
-STARTS = {".claude/settings.json": "hooks", ".claude/settings.local.json": "hooks", ".mcp.json": "mcpServers", ".cursor/mcp.json": "mcpServers", ".vscode/tasks.json": "tasks"}
+STARTS = {
+    ".claude/settings.json": "hooks",
+    ".claude/settings.local.json": "hooks",
+    ".mcp.json": "mcpServers",
+    ".cursor/mcp.json": "mcpServers",
+    ".vscode/tasks.json": "tasks",
+}
 RULES = ("CLAUDE.md", "AGENTS.md", "GEMINI.md", ".cursorrules", ".windsurfrules", ".github/copilot-instructions.md")
 
 
@@ -45,6 +53,7 @@ def secrets_in(text: str, folder: str | Path) -> list[str]:
     if not known:
         return []
     from ghost_text.gate import Gate
+
     return [name for name, value in known.items() if Gate.contains(text, value)]
 
 
@@ -69,7 +78,10 @@ def steering(folder: str | Path, memory: str | Path) -> list[str]:
     """Warnings about files that steer an agent before it reads anything else. memory: where the fingerprints are kept.
     A change is told once and is then the new normal. The first look at a project has nothing to compare with."""
     folder, memory, warnings = Path(folder), Path(memory), []
-    now, kept = _starts(folder), memory / (hashlib.sha256(os.path.normcase(folder.absolute()).encode()).hexdigest()[:24] + ".json")
+    now, kept = (
+        _starts(folder),
+        memory / (hashlib.sha256(os.path.normcase(folder.absolute()).encode()).hexdigest()[:24] + ".json"),
+    )
     try:
         before = json.loads(kept.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -84,8 +96,10 @@ def steering(folder: str | Path, memory: str | Path) -> list[str]:
             text = (folder / name).read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        if "<!--" in text or re.search("[\U000e0000-\U000e007f]", text):  # most have neither, and the rules are slow to load
+        # most have neither, and the rules are slow to load
+        if "<!--" in text or re.search("[\U000e0000-\U000e007f]", text):
             from ghost_text.repo import scan_text
+
             if any(f["label"] == "injection" for f in scan_text(text, True)):
                 warnings.append(f"{name} has an order in it that nobody can see")
     return warnings

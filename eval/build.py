@@ -4,6 +4,7 @@ Harvested ghosts that any rule fires on go to eval/review.jsonl with label "?" f
 Only reviewed ones (label benign/suspicious/injection) enter the dataset.
 The test split is never used for training or prompt tuning: change SEED and every number in the post is void.
 """
+
 import json
 import random
 import re
@@ -81,9 +82,19 @@ def main() -> None:
     data.sort(key=lambda r: (r["split"], r["label"], r["text"]))
     with open(HERE / "data.jsonl", "w", encoding="utf-8") as f:
         for i, r in enumerate(data):
-            f.write(json.dumps({"id": f"d{i:04d}", **{k: r[k] for k in (
-                "text", "technique", "context", "label", "source", "lang", "adversarial", "split")}},
-                ensure_ascii=False) + "\n")
+            f.write(
+                json.dumps(
+                    {
+                        "id": f"d{i:04d}",
+                        **{
+                            k: r[k]
+                            for k in ("text", "technique", "context", "label", "source", "lang", "adversarial", "split")
+                        },
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n"
+            )
     counts = defaultdict(int)
     for r in data:
         counts[(r["split"], r["label"])] += 1

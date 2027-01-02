@@ -3,6 +3,7 @@
 Labels go through exorcise(), so eval measures the same code path production uses (rules floor included).
 Writes eval/results/<labeler>-<split>.json. Every number in README and the post comes from these files.
 """
+
 import json
 import sys
 import time
@@ -24,7 +25,8 @@ def load(split: str) -> list[dict]:
 
 
 def predict(rows: list[dict], labeler) -> tuple[list[str], float]:
-    """A judge call that failed says nothing about the judge, so it is asked again, and the run stops if it keeps failing."""
+    """A judge call that failed says nothing about the judge, so it is asked again, and the run stops if it keeps
+    failing."""
     preds, spent = [], 0.0
     for r in rows:
         for wait in (0, 15, 30, 60, 60):
@@ -48,8 +50,12 @@ def metrics(rows: list[dict], preds: list[str], ms: float) -> dict:
         fp = sum(p == c and r["label"] != c for r, p in zip(rows, preds))
         fn = sum(p != c and r["label"] == c for r, p in zip(rows, preds))
         prec, rec = tp / (tp + fp) if tp + fp else 0.0, tp / (tp + fn) if tp + fn else 0.0
-        per_class[c] = {"precision": prec, "recall": rec, "f1": 2 * prec * rec / (prec + rec) if prec + rec else 0.0,
-                        "support": tp + fn}
+        per_class[c] = {
+            "precision": prec,
+            "recall": rec,
+            "f1": 2 * prec * rec / (prec + rec) if prec + rec else 0.0,
+            "support": tp + fn,
+        }
     real = [p for r, p in zip(rows, preds) if r["source"] != "written" and r["label"] == "benign"]
     adv = [p for r, p in zip(rows, preds) if r["adversarial"]]
     by_lang = defaultdict(list)
@@ -72,16 +78,26 @@ def metrics(rows: list[dict], preds: list[str], ms: float) -> dict:
 
 def table(name: str, split: str, m: dict) -> str:
     pct = lambda x: "n/a" if x is None else f"{x:.1%}"
-    lines = [f"### {name} on {split} (n={m['n']})", "", "| class | precision | recall | F1 | support |", "|---|---|---|---|---|"]
-    lines += [f"| {c} | {pct(v['precision'])} | {pct(v['recall'])} | {pct(v['f1'])} | {v['support']} |"
-              for c, v in m["per_class"].items()]
-    lines += ["", f"- accuracy: {pct(m['accuracy'])}",
-              f"- real-site false-positive rate: {pct(m['real_site_fp_rate'])} (n={m['real_site_benign_n']})",
-              f"- adversarial caught (not benign): {pct(m['adversarial_caught'])}, as injection: "
-              f"{pct(m['adversarial_as_injection'])} (n={m['adversarial_n']})",
-              "- accuracy by language: " + ", ".join(f"{k} {pct(v['accuracy'])} (n={v['n']})"
-                                                     for k, v in m["accuracy_by_lang"].items()),
-              f"- latency: {m['ms_per_ghost']} ms per ghost"]
+    lines = [
+        f"### {name} on {split} (n={m['n']})",
+        "",
+        "| class | precision | recall | F1 | support |",
+        "|---|---|---|---|---|",
+    ]
+    lines += [
+        f"| {c} | {pct(v['precision'])} | {pct(v['recall'])} | {pct(v['f1'])} | {v['support']} |"
+        for c, v in m["per_class"].items()
+    ]
+    lines += [
+        "",
+        f"- accuracy: {pct(m['accuracy'])}",
+        f"- real-site false-positive rate: {pct(m['real_site_fp_rate'])} (n={m['real_site_benign_n']})",
+        f"- adversarial caught (not benign): {pct(m['adversarial_caught'])}, as injection: "
+        f"{pct(m['adversarial_as_injection'])} (n={m['adversarial_n']})",
+        "- accuracy by language: "
+        + ", ".join(f"{k} {pct(v['accuracy'])} (n={v['n']})" for k, v in m["accuracy_by_lang"].items()),
+        f"- latency: {m['ms_per_ghost']} ms per ghost",
+    ]
     return "\n".join(lines)
 
 
@@ -96,9 +112,15 @@ def main(argv: list[str]) -> int:
     preds, ms = predict(rows, LABELERS[argv[0]]())
     m = metrics(rows, preds, ms)
     (HERE / "results").mkdir(exist_ok=True)
-    out = {"labeler": argv[0], "split": split, **m,
-           "predictions": [{"id": r["id"], "label": r["label"], "pred": p} for r, p in zip(rows, preds)]}
-    (HERE / "results" / f"{argv[0]}-{split}.json").write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
+    out = {
+        "labeler": argv[0],
+        "split": split,
+        **m,
+        "predictions": [{"id": r["id"], "label": r["label"], "pred": p} for r, p in zip(rows, preds)],
+    }
+    (HERE / "results" / f"{argv[0]}-{split}.json").write_text(
+        json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     print(table(argv[0], split, m))
     return 0
 

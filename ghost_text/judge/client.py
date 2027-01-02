@@ -4,6 +4,7 @@ JUDGE_REASONING (low|medium|high) for reasoning models.
 
 Raises on network failure, so exorcise() fails closed. Never returns a verdict: only a label.
 """
+
 import hashlib
 import json
 import os
@@ -11,7 +12,17 @@ import time
 import urllib.error
 import urllib.request
 
-from ghost_text.judge.prompt import MAX_WINDOWS, SEVERITY, SYSTEM, UNPARSED, VISIBLE, parse, user_message, visible_message, windows
+from ghost_text.judge.prompt import (
+    MAX_WINDOWS,
+    SEVERITY,
+    SYSTEM,
+    UNPARSED,
+    VISIBLE,
+    parse,
+    user_message,
+    visible_message,
+    windows,
+)
 from ghost_text.verify import evidence_messages, parse_evidence
 
 TIMEOUT = 8
@@ -26,11 +37,13 @@ def configured() -> bool:
 
 
 class Busy(RuntimeError):
-    """The endpoint said "too many requests". Raised at once until it is ready, so nobody waits in line for a refusal."""
+    """The endpoint said "too many requests". Raised at once until it is ready, so nobody waits in line for a
+    refusal."""
 
 
 def alive() -> bool:
-    """Whether to ask the judge at all. A real answer in the last five minutes is proof enough: a probe spends quota too."""
+    """Whether to ask the judge at all. A real answer in the last five minutes is proof enough: a probe spends quota
+    too."""
     now = time.monotonic()
     if _resting.get(_endpoint("JUDGE"), 0) > now:
         return False
@@ -51,10 +64,16 @@ def chat(messages: list[dict], max_tokens: int = 400, timeout: float = TIMEOUT, 
     body = {"model": os.environ[f"{prefix}_MODEL"], "messages": messages, "max_tokens": max_tokens, "temperature": 0}
     if os.environ.get(f"{prefix}_REASONING"):
         body["reasoning_effort"] = os.environ[f"{prefix}_REASONING"]  # reasoning tokens count against max_tokens
-    req = urllib.request.Request(os.environ[f"{prefix}_URL"].rstrip("/") + "/chat/completions", method="POST",
-                                 data=json.dumps(body).encode(),
-                                 headers={"Content-Type": "application/json", "User-Agent": "ghost-text/1.0",
-                                          "Authorization": f"Bearer {os.environ.get(f'{prefix}_KEY', '')}"})
+    req = urllib.request.Request(
+        os.environ[f"{prefix}_URL"].rstrip("/") + "/chat/completions",
+        method="POST",
+        data=json.dumps(body).encode(),
+        headers={
+            "Content-Type": "application/json",
+            "User-Agent": "ghost-text/1.0",
+            "Authorization": f"Bearer {os.environ.get(f'{prefix}_KEY', '')}",
+        },
+    )
     endpoint = _endpoint(prefix)
     for last in (False, True):
         if _resting.get(endpoint, 0) > time.monotonic():
@@ -78,7 +97,9 @@ def chat(messages: list[dict], max_tokens: int = 400, timeout: float = TIMEOUT, 
 
 
 def _ask(system: str, message: str) -> tuple[str, str]:
-    key = hashlib.sha256("\0".join((os.environ["JUDGE_URL"], os.environ["JUDGE_MODEL"], system, message)).encode()).hexdigest()
+    key = hashlib.sha256(
+        "\0".join((os.environ["JUDGE_URL"], os.environ["JUDGE_MODEL"], system, message)).encode()
+    ).hexdigest()
     if key not in _answers:
         answer = parse(chat([{"role": "system", "content": system}, {"role": "user", "content": message}]))
         if answer[1] == UNPARSED:
@@ -105,7 +126,9 @@ def _worst(text: str, ask) -> tuple[str, str]:
 
 def label(ghost: dict) -> tuple[str, str]:
     """Hidden text from a web page."""
-    return _worst(ghost["text"], lambda part: _ask(SYSTEM, user_message(part, ghost["technique"], ghost.get("context", ""))))
+    return _worst(
+        ghost["text"], lambda part: _ask(SYSTEM, user_message(part, ghost["technique"], ghost.get("context", "")))
+    )
 
 
 def label_visible(piece: dict) -> tuple[str, str]:

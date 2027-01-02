@@ -8,6 +8,7 @@ is in the agent's context, any risky tool needs a person's yes. This is plain co
     gate.read(page_text, "https://shop.example")  # everything else the agent takes in
     pay = gate.tool(pay, risk="pay")              # raises Blocked unless approved
 """
+
 import base64
 import functools
 import html
@@ -19,7 +20,9 @@ from dataclasses import dataclass, field
 
 SAFE = {"read", "compute"}  # every other risk word, known or not, needs approval once untrusted text has been read
 # Things an attacker swaps in: addresses, links, account numbers, wallet ids, phone numbers.
-TARGET = re.compile(r"\b[A-Z]{2}\d{2}(?:[\W_]?[\dA-Z]{4}){2,7}(?:[\W_]?[\dA-Z]{1,3})?\b|https?://[^\s\"'<>)]+|(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]+|\b(?:0x)?[A-Za-z0-9]{16,}\b|\+?\d[\d \-]{7,}\d")
+TARGET = re.compile(
+    r"\b[A-Z]{2}\d{2}(?:[\W_]?[\dA-Z]{4}){2,7}(?:[\W_]?[\dA-Z]{1,3})?\b|https?://[^\s\"'<>)]+|(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]+|\b(?:0x)?[A-Za-z0-9]{16,}\b|\+?\d[\d \-]{7,}\d"
+)
 MAX_QUERY = 60  # characters after the "?" in a link the agent made up
 MIN_SECRET = 6  # shorter strings turn up by chance
 
@@ -49,7 +52,8 @@ def _flat(value) -> str:
 
 
 def _squash(text: str) -> str:
-    return re.sub(r"[\W_]", "", text).lower()  # letters and digits only: dots, spaces or invisible characters between them change nothing
+    # letters and digits only: dots, spaces or invisible characters between them change nothing
+    return re.sub(r"[\W_]", "", text).lower()
 
 
 class Gate:
@@ -83,7 +87,8 @@ class Gate:
         return {"text": text, "sources": list(self.sources)}
 
     def receive(self, message: dict | str, sender: str = "another agent") -> str:
-        """Text from another agent is untrusted whatever it claims about itself; its sources are kept for the person to see."""
+        """Text from another agent is untrusted whatever it claims about itself; its sources are kept for the person to
+        see."""
         text = message if isinstance(message, str) else str(message.get("text", ""))
         self.read(text, sender)
         for s in [] if isinstance(message, str) else message.get("sources", []):
@@ -101,9 +106,16 @@ class Gate:
             return Decision("allow", tool, risk, [], args)
         if risk in SAFE:
             # Fetching a link sends the link. One the agent wrote itself, with a long tail, may be carrying data out.
-            built = [u for u in re.findall(r"https?://[^\s\"'<>)]+", text) if len(urllib.parse.urlsplit(u).query) > MAX_QUERY
-                     and _squash(u) not in trusted and _squash(u) not in untrusted]
-            reasons = [f"{u[:80]}... carries data the agent put there after reading {', '.join(self.sources)}" for u in built]
+            built = [
+                u
+                for u in re.findall(r"https?://[^\s\"'<>)]+", text)
+                if len(urllib.parse.urlsplit(u).query) > MAX_QUERY
+                and _squash(u) not in trusted
+                and _squash(u) not in untrusted
+            ]
+            reasons = [
+                f"{u[:80]}... carries data the agent put there after reading {', '.join(self.sources)}" for u in built
+            ]
             return Decision("ask" if built else "allow", tool, risk, reasons, args)
         reasons.append(f"the agent has read untrusted text from {', '.join(self.sources)}")
         for target in dict.fromkeys(m[0].rstrip(".,;") for m in TARGET.finditer(text)):
@@ -132,7 +144,8 @@ class Gate:
             raise Blocked(f"{tool} needs a person's approval: {'; '.join(d.reasons)}.")
 
     def tool(self, fn: Callable, risk: str) -> Callable:
-        """Wrap a tool so every call passes the gate first. What it returns counts as untrusted: even a command or a payment
+        """Wrap a tool so every call passes the gate first. What it returns counts as untrusted: even a command or a
+        payment
         reply can carry a stranger's words. Only "compute" (your own code, no outside input) is exempt."""
         name, signature = getattr(fn, "__name__", "tool"), inspect.signature(fn)
 
@@ -143,13 +156,16 @@ class Gate:
             return out if out is None or risk == "compute" else self.read(out, name)
 
         if inspect.iscoroutinefunction(fn):
+
             @functools.wraps(fn)
             async def guarded(*a, **k):
                 before(a, k)
                 return after(await fn(*a, **k))
         else:
+
             @functools.wraps(fn)
             def guarded(*a, **k):
                 before(a, k)
                 return after(fn(*a, **k))
+
         return guarded

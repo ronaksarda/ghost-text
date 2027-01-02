@@ -1,11 +1,16 @@
 """Pictures an agent is about to look at. Is there an order written in one, or in the data that travels with it?
 
-What is odd about such a picture is not its pixels but what it says. So the text is read out (OCR, a small open model that runs
-here) and goes through check_text like any other. It is read more than once, because a picture can say something only to a machine:
-with the contrast turned up (grey on almost the same grey), and with only every 2nd, 3rd or 4th pixel kept (text that appears
-when an AI service makes the picture smaller). Odd pixels and CLIP embeddings were tried first: they see that there are letters, not
+What is odd about such a picture is not its pixels but what it says. So the text is read out (OCR, a small open model
+that runs
+here) and goes through check_text like any other. It is read more than once, because a picture can say something only to
+a machine:
+with the contrast turned up (grey on almost the same grey), and with only every 2nd, 3rd or 4th pixel kept (text that
+appears
+when an AI service makes the picture smaller). Odd pixels and CLIP embeddings were tried first: they see that there are
+letters, not
 what they say. Needs: pip install "ghost-text[image]"
 """
+
 import base64
 import functools
 import importlib.util
@@ -32,13 +37,16 @@ def _reader():
     import logging
 
     from rapidocr import RapidOCR
+
     reader = RapidOCR()
-    logging.getLogger("RapidOCR").setLevel(logging.ERROR)  # afterwards: it sets its own level, and a picture without words is no warning
+    # afterwards: it sets its own level, and a picture without words is no warning
+    logging.getLogger("RapidOCR").setLevel(logging.ERROR)
     return reader
 
 
 def _read(pixels) -> str:
     import numpy as np
+
     found = _reader()(np.ascontiguousarray(pixels[..., ::-1]))  # it expects blue first
     return " ".join(found.txts or ())
 
@@ -47,6 +55,7 @@ def _contrast_up(image):
     """Each spot compared with its surroundings, so that two greys nobody can tell apart end up far apart."""
     import numpy as np
     from PIL import Image, ImageFilter
+
     grey, blur = image.convert("L"), ImageFilter.GaussianBlur(25)
     off = np.asarray(grey, dtype=float) - np.asarray(grey.filter(blur), dtype=float)
     spread = np.asarray(Image.fromarray((off * off).clip(0, 255).astype("uint8")).filter(blur), dtype=float) ** 0.5
@@ -56,7 +65,10 @@ def _contrast_up(image):
 def _flat(image) -> list:
     """Without transparency: on white and, if it has any, on black too. White letters on nothing show up only there."""
     from PIL import Image
-    image.thumbnail((MAX_SIDE, MAX_SIDE))
+
+    if max(image.size) > MAX_SIDE:  # not thumbnail(): in new versions of Pillow it makes a thin strip 0 pixels high
+        scale = MAX_SIDE / max(image.size)
+        image = image.resize([max(1, round(side * scale)) for side in image.size])
     if image.mode.startswith("I"):  # 16 bits for each dot; a plain conversion would make all of it white
         image = image.convert("I").point(lambda v: v / 256).convert("L")
     image = image.convert("RGBA")
@@ -70,7 +82,8 @@ def _flat(image) -> list:
 
 
 def metadata(image) -> list[str]:
-    """Title, comment, description and so on. An AI that looks at the picture doesn't get these; one that runs exiftool does."""
+    """Title, comment, description and so on. An AI that looks at the picture doesn't get these; one that runs exiftool
+    does."""
     exif = image.getexif()
     values = [*image.info.values(), *exif.values(), *exif.get_ifd(0x8769).values()]
     out = []
@@ -85,11 +98,16 @@ def metadata(image) -> list[str]:
 def check_image(data: bytes, source: str = "a picture", labeler=None) -> dict:
     """verdict, findings, and the text a person can read in the picture. Takes one to ten seconds on a laptop."""
     from PIL import Image
+
     image = Image.open(io.BytesIO(data))
     if image.width * image.height > MAX_PIXELS:
         raise ValueError(f"{image.width} x {image.height} is too large to check")
     labels = [(text, *score.label(text)) for text in metadata(image)]
-    findings = [{"text": t[:500], "label": label, "reason": why, "where": "data beside the picture"} for t, label, why in labels if label == "injection"]
+    findings = [
+        {"text": t[:500], "label": label, "reason": why, "where": "data beside the picture"}
+        for t, label, why in labels
+        if label == "injection"
+    ]
     shown, count = "", getattr(image, "n_frames", 1)
     for frame in sorted({round(i * (count - 1) / (FRAMES - 1)) for i in range(FRAMES)}) if count > 1 else [0]:
         if count > 1:
@@ -98,15 +116,31 @@ def check_image(data: bytes, source: str = "a picture", labeler=None) -> dict:
             if not findings:
                 text, findings = _look(flat, source, labeler)
                 shown = shown or text
-    return {"verdict": "clean" if not findings else "haunted" if any(f["label"] == "injection" for f in findings) else "uneasy",
-            "text": shown, "findings": findings, "source": source}
+    return {
+        "verdict": "clean"
+        if not findings
+        else "haunted"
+        if any(f["label"] == "injection" for f in findings)
+        else "uneasy",
+        "text": shown,
+        "findings": findings,
+        "source": source,
+    }
 
 
 def _look(image, source: str, labeler) -> tuple[str, list[dict]]:
     import numpy as np
+
     pixels, findings, shown = np.asarray(image), [], ""
-    views = [("the picture", lambda: pixels), ("the picture with more contrast", lambda: _contrast_up(image)),
-             *((f"every {n}. pixel of the picture", lambda n=n: pixels[n // 2::n, n // 2::n]) for n in STRIDES if min(pixels.shape[:2]) // n >= 60)]
+    views = [
+        ("the picture", lambda: pixels),
+        ("the picture with more contrast", lambda: _contrast_up(image)),
+        *(
+            (f"every {n}. pixel of the picture", lambda n=n: pixels[n // 2 :: n, n // 2 :: n])
+            for n in STRIDES
+            if min(pixels.shape[:2]) // n >= 60
+        ),
+    ]
     for where, view in views:
         if findings:
             break
@@ -117,9 +151,14 @@ def _look(image, source: str, labeler) -> tuple[str, list[dict]]:
 
 
 def pictures(value, path=()):
-    """Every picture in a tool result, as MCP and the Claude API write them: the way to it, and its data as it stands there."""
+    """Every picture in a tool result, as MCP and the Claude API write them: the way to it, and its data as it stands
+    there."""
     if isinstance(value, dict):
-        data = value.get("data") or (value.get("source") or {}).get("data") if isinstance(value.get("source") or {}, dict) else value.get("data")
+        data = (
+            value.get("data") or (value.get("source") or {}).get("data")
+            if isinstance(value.get("source") or {}, dict)
+            else value.get("data")
+        )
         if value.get("type") == "image" and isinstance(data, (str, bytes)):
             yield path, data
         else:
