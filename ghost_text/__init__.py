@@ -4,7 +4,7 @@ from importlib import import_module
 
 from ghost_text.verify import verify  # not on demand like the rest: the function has the name of its file
 
-__version__ = "0.4.0"  # also in .claude-plugin/plugin.json
+__version__ = "0.5.0"  # also in .claude-plugin/plugin.json
 __all__ = ["Blocked", "Decision", "Gate", "Guard", "check_text", "read_page", "verify"]
 
 WHERE = {"Blocked": "gate", "Decision": "gate", "Gate": "gate", "Guard": "guard", "check_text": "check"}
