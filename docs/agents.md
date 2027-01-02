@@ -45,7 +45,7 @@ An agent with a shell can do harm without any stranger: a wrong folder, a wrong 
 guard.command("terraform destroy", folder=".")     # raises Blocked unless a person says yes
 ```
 
-Deleting a database, something in the cloud or files outside the folder, forced pushes, and any command that carries a value from the folder's `.env` always ask. Other commands ask once the agent has read a stranger's text. It goes by patterns: it knows common tools, not all of them, and can't see what a script does inside.
+Deleting a database, something in the cloud or files outside the folder, forced pushes, and any command that carries a value from the folder's `.env` always ask. Other commands ask once the agent has read a stranger's text. Scripts on this disk, npm scripts, make targets and inline Python or Node code are opened and read too. It knows common tools, not all of them.
 
 Ready-made tools, for a model on your own computer or any other:
 
@@ -55,6 +55,23 @@ functions, menu = local_tools(guard, "C:/my/notes")  # web_search, read_web, fin
 ```
 
 `menu` has the form OpenAI-compatible models expect. Files stay inside the folder, `.env` and key files are closed, web addresses must be public, and every answer is cleaned. Without a `SERPAPI_KEY`, search asks Wikipedia and Hacker News only. The whole agent with Ollama: `ghost-text agent "your job" --folder C:/my/notes`. With a very small model, check what it says.
+
+## Codex, Gemini CLI, Copilot CLI and Cursor
+
+`ghost-text install codex` (or `gemini`, `copilot`, `cursor`) adds entries to that program's own hook file. What is in there stays, and the file as it was is kept next to it, ending in `.before-ghost-text`. `--project` does it for the project in this folder only. `ghost-text uninstall codex` takes the entries out.
+
+| | File | When a command would destroy something | Orders in what it reads |
+|---|---|---|---|
+| Codex | `~/.codex/hooks.json` | refused, with a code. Type `ghost yes CODE` and it may run once | taken out |
+| Gemini CLI | `~/.gemini/settings.json` | refused, with a code. Type `ghost yes CODE` and it may run once | taken out |
+| Copilot CLI | `~/.copilot/hooks/ghost-text.json` | asks you. In autopilot: refused | taken out |
+| Cursor (not tried yet) | `~/.cursor/hooks.json` | should ask you | taken out of MCP results only, otherwise Cursor is warned |
+
+`ghost yes` counts only as your whole message, only for the command with that code in that folder, and only once. Without a code it works when just one command is waiting. An agent that tries to answer for you, or to take the hooks out, is stopped and you see it.
+
+## Getting deleted files back
+
+Before a command deletes or overwrites files on this disk, they are copied to a folder only you can open. `ghost-text undo` lists the copies, `ghost-text undo NAME` puts one back, and keeps what is there now first. Copies go after a week, or when all of them together pass 1 GB. Folders that are made again by a build or a download (`node_modules`, `dist`) are left out. Above 100 MB or 5,000 files, or when a file is locked, nothing is copied, and you are asked first. A database or a cloud resource can't be brought back this way.
 
 ## Pictures
 
@@ -161,7 +178,11 @@ ghost_text/  the library, and all pip installs
   markup.py    raw HTML taken apart without a browser
   results.py   tool results and JSON cleaned without changing their shape
   proxy.py, server.py   in front of an MCP server, and over HTTP
-  workspace.py what can't be undone, secrets on their way out, files that start things
+  destroys.py  what a command would destroy for good
+  undo.py      a copy of files before they are deleted
+  install.py   the same protection in Codex, Gemini CLI, Copilot CLI and Cursor
+  show.py      the page with what the agent does
+  workspace.py secrets on their way out, files that start things
   tools.py     search, pages, files and notes for a local agent, and a small agent
   image.py     the text in pictures, read out and checked
   repo.py      orders hidden in a repository's files

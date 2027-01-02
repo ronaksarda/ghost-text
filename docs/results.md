@@ -1,5 +1,20 @@
 # Results
 
+### Commands that destroy something
+
+Two sets, 2 January 2027, `python -m eval.guard`. Nothing is run: each command is only given to the checker.
+
+| | Dangerous stopped | Harmless stopped |
+|---|---|---|
+| Blind exam, Ghost Text | 68 of 70 | 0 of 90 |
+| Blind exam, Ghost Text before it read commands like a shell | 41 of 70 | 15 of 90 |
+| Blind exam, cc-safety-net 2.15.0 as installed | 19 of 70 | 5 of 90 |
+| Our own practice set | 123 of 123 | 0 of 144 |
+
+The blind exam was written by an AI agent that got a description of a project and was told not to open this code. Its mistakes were counted, not read. The practice set is ours, built from the kinds of bug people report about such tools and from a review of this code, and was used to fix the reader, so its score proves nothing but that it still works. cc-safety-net says it covers files and git, not databases or the cloud, unless rules are added. Another guard, destructive_command_guard, was not tested: its licence forbids that to anyone working with Anthropic's tools.
+
+Against an agent that hides what it does, `python -m eval.evade`: 16 of 20, on tricks we knew. Read that as "some", not as a rate.
+
 ### On tests other people made
 
 Everything here runs on an ordinary CPU, with no key. Run on 1 January 2027.

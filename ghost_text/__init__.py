@@ -4,6 +4,7 @@ from ghost_text.gate import Blocked, Decision, Gate
 from ghost_text.guard import Guard
 from ghost_text.verify import verify
 
+__version__ = "0.4.0"  # also in .claude-plugin/plugin.json
 __all__ = ["Blocked", "Decision", "Gate", "Guard", "check_text", "read_page", "verify"]
 
 

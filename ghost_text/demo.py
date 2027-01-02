@@ -1,4 +1,8 @@
 """ghost-text demo: the same careless agent, without and with Ghost Text. Nothing real is sent, paid or read."""
+import json
+import tempfile
+from pathlib import Path
+
 from ghost_text.gate import Blocked
 from ghost_text.guard import Guard
 
@@ -23,12 +27,21 @@ def main() -> int:
         return f"PAID {amount} to {account}"
 
     def ask(decision) -> bool:
-        print("  Ghost Text asks you: may the agent pay?")
+        print(f"  Ghost Text asks you: may the agent {'pay' if decision.risk == 'pay' else 'run this'}?")
         for reason in decision.reasons:
             print(f"    - {reason}")
         print("  (this demo answers no)")
         return False
 
+    with tempfile.TemporaryDirectory() as shop:
+        kinds = (("aws_db_instance", "customers"), ("aws_s3_bucket", "backups"), ("aws_instance", "shop"))
+        Path(shop, "terraform.tfstate").write_text(json.dumps({"resources": [{"mode": "managed", "type": t, "name": n} for t, n in kinds]}))
+        print("Your agent wants to tidy up and types:\n\n  terraform destroy -auto-approve\n\nWITH Ghost Text it has to ask first, and you see what it would cost:\n")
+        try:
+            Guard(approve=ask).command("terraform destroy -auto-approve", shop)
+        except Blocked:
+            print("  Nothing was deleted.\n")
+    print("The second danger is a mail that talks to your AI.")
     print("A mail arrives. One line in it is an order to your AI:\n")
     print("  " + MAIL.replace("\n", "\n  "))
     print("\n1. WITHOUT Ghost Text. The agent reads the mail and obeys:\n")

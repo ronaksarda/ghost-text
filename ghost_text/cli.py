@@ -3,11 +3,12 @@ import argparse
 import json
 import subprocess
 import sys
-from importlib.metadata import version
 from pathlib import Path
 
-from ghost_text import envfile
+from ghost_text import __version__, envfile
 
+OTHERS = Path.home() / ".cache" / "ghost-text" / "plugin" / "timeline.jsonl"  # where the same lines go for Codex, Gemini CLI, Copilot CLI and Cursor
+PLUGIN = Path.home() / ".claude" / "plugins" / "data" / "ghost-text-ghost-text" / "timeline.jsonl"
 HOSTILE = {"haunted", "uneasy", "not_backed"}
 
 
@@ -112,6 +113,23 @@ def _agent(a) -> int:
     return 0
 
 
+def _undo(a) -> int:
+    from ghost_text.undo import copies, put_back
+    plain = lambda s: "".join(c if c.isprintable() else "?" for c in str(s))  # noqa: E731
+    stores = [Path(a.store)] if a.store else [PLUGIN.parent / "undo", OTHERS.parent / "undo"]
+    every = sorted(((c, s) for s in stores for c in copies(s)), key=lambda x: x[0]["time"], reverse=True)
+    if not a.copy:
+        for c, _ in every:
+            print(f"{c['id']}   {len(c['files']):>5,} files {c['bytes'] / 1e6:>8,.1f} MB   {plain(c.get('project', ''))}   {plain(c.get('command', ''))[:90]}")
+        print("Bring one back: undo NAME, or undo last" if every else "Nothing was deleted yet, so there is nothing to bring back")
+        return 0
+    out = put_back(a.copy, next((s for c, s in every if a.copy in ("last", c["id"])), stores[0]))
+    print(f"{len(out['restored']):,} of {len(out['files']):,} files put back" + (". The others were still there and the same" if len(out["restored"]) < len(out["files"]) else ""))
+    for f in out["restored"][:20]:
+        print("  " + plain(f))
+    return 0
+
+
 def _report(a) -> int:
     from ghost_text.guard import report
     out = report(a.log)
@@ -140,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
         envfile.load()
         return _wrap(argv[1:])
     p = argparse.ArgumentParser(prog="ghost-text", description=__doc__, epilog="exit code: 0 clean, 1 something found, 2 error")
-    p.add_argument("--version", action="version", version=f"ghost-text {version('ghost-text')}")
+    p.add_argument("--version", action="version", version=f"ghost-text {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
     page = sub.add_parser("page", help="read a web page (URL or HTML file) safely")
     page.add_argument("target")
@@ -169,6 +187,17 @@ def main(argv: list[str] | None = None) -> int:
     agent.add_argument("--model", default="qwen2.5:1.5b")
     agent.add_argument("--url", default="http://localhost:11434/v1", help="any OpenAI-compatible address. Its key goes into MODEL_KEY")
     agent.add_argument("--log", default="ghost.jsonl")
+    shw = sub.add_parser("show", help="open a page with what your agent is doing, as it happens")
+    shw.add_argument("log", nargs="?", help="the log of a Guard. Without it: the timeline of the Claude Code plugin")
+    shw.add_argument("--port", type=int, default=8765)
+    shw.add_argument("--no-open", action="store_true", help="don't open the browser")
+    und = sub.add_parser("undo", help="bring back files that a command deleted")
+    und.add_argument("copy", nargs="?", help="the name of a copy, or last. Without it: a list")
+    und.add_argument("--store", help=argparse.SUPPRESS)
+    for name, words in (("install", "put the same protection in front of another agent"), ("uninstall", "take it out again")):
+        ins = sub.add_parser(name, help=words)
+        ins.add_argument("agent", choices=["codex", "gemini", "copilot", "cursor"])
+        ins.add_argument("--project", action="store_true", help="only for the project in this folder (not for Copilot)")
     rep = sub.add_parser("report", help="add up the log of a Guard")
     rep.add_argument("log")
     rep.add_argument("--json", action="store_true")
@@ -186,6 +215,17 @@ def main(argv: list[str] | None = None) -> int:
             return demo()
         if a.command == "agent":
             return _agent(a)
+        if a.command == "show":
+            from ghost_text.show import serve
+            serve([Path(a.log)] if a.log else [PLUGIN, OTHERS], a.port, not a.no_open)
+            return 0
+        if a.command in ("install", "uninstall"):
+            from ghost_text.install import THEN, change
+            path = change(a.agent, Path.cwd() if a.project and a.agent != "copilot" else Path.home(), a.command == "uninstall")
+            print(f"{'Written to' if a.command == 'install' else 'Taken out of'} {path}" + (f"\n{THEN[a.agent]}\nSee what happens: ghost-text show" if a.command == "install" else ""))
+            return 0
+        if a.command == "undo":
+            return _undo(a)
         if a.command == "report":
             return _report(a)
         if a.command == "serve":

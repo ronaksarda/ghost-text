@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ghost-text"
-version = "0.3.0"
+dynamic = ["version"]
 description = "Checks what an AI agent reads, limits what it can do afterwards, and checks what it says."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -25,8 +25,16 @@ ghost-text = "ghost_text.cli:main"
 Homepage = "https://github.com/ronaksarda/ghost-text"
 
 [tool.setuptools]
-packages = ["ghost_text", "ghost_text.scanner", "ghost_text.rules", "ghost_text.judge"]
+packages = ["ghost_text", "ghost_text.scanner", "ghost_text.rules", "ghost_text.judge", "ghost_text.hook"]
+
+[tool.setuptools.package-dir]
+ghost_text = "ghost_text"
+"ghost_text.hook" = "hooks"
+
+[tool.setuptools.dynamic]
+version = {attr = "ghost_text.__version__"}
 
 [tool.setuptools.package-data]
+ghost_text = ["show.html"]
 "ghost_text.scanner" = ["extract.js"]
 "ghost_text.rules" = ["words.tsv.gz", "short.tsv.gz"]

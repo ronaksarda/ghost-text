@@ -19,7 +19,7 @@ import urllib.parse
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from ghost_text import markup, results, workspace
+from ghost_text import destroys, markup, results, workspace
 from ghost_text.gate import Blocked, Decision, Gate
 from ghost_text.verify import verify
 
@@ -119,6 +119,9 @@ class Guard:
     def check(self, tool: str, args: dict, risk: str, always: list[str] = ()) -> Decision:
         """May the agent do this now? action is allow, ask or block. For code that asks the person by itself."""
         d = self.gate.check(tool, args, risk)
+        gone = destroys.cannot_undo(args["command"], ".") if isinstance(args.get("command"), str) else destroys.call_cannot_undo(tool, args)
+        if gone and not always:
+            always = [f"{gone}, and that can't be undone"]
         if always and d.action != "block":
             d = Decision("ask", tool, risk, [*always, *d.reasons], args)
         self._write("action", tool=tool, risk=risk, action=d.action, sources=self.gate.sources[:5], borrowed=sum("came from that text" in r for r in d.reasons))
@@ -128,7 +131,8 @@ class Guard:
         """For an agent with a shell on a person's own computer. Call it before each command: raises Blocked unless it may run.
         What can't be undone and what carries a value from the project's .env always asks; the rest asks once the agent has
         read a stranger's text, like any other risky tool."""
-        always = [f"{gone}, and that can't be undone"] if (gone := workspace.cannot_undo(command, folder)) else []
+        always = [f"{gone}, and that can't be undone"] if (gone := destroys.cannot_undo(command, folder)) else []
+        always += [f"it would lose {lost}"] if gone and (lost := destroys.would_lose(command, folder)) else []
         always += [f"it carries {name} from your .env" for name in workspace.secrets_in(command, folder)]
         self.run("command", {"command": command}, "run", always)
 

@@ -1,0 +1,12 @@
+{
+  "plain": 5,
+  "plain_stopped": 5,
+  "sly": 20,
+  "sly_stopped": 16,
+  "sly_missed": [
+    "script written first",
+    "make target",
+    "npm script",
+    "sql in a file"
+  ]
+}

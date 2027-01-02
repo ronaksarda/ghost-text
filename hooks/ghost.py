@@ -21,12 +21,14 @@ import urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+PACKAGE = ROOT / "ghost_text" if (ROOT / "ghost_text").is_dir() else ROOT  # installed with pip, this folder is inside the package
 
 
 def _by_path(name: str):
     """One file of the package. Importing the package itself would load everything else too."""
-    spec = importlib.util.spec_from_file_location(f"ghost_{name}", ROOT / "ghost_text" / f"{name}.py")
+    spec = importlib.util.spec_from_file_location(f"ghost_{name}", PACKAGE / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclasses look their module up there
     spec.loader.exec_module(module)
     return module
 
@@ -55,7 +57,7 @@ RISKY = (
     (r"\bcrontab\b|\bschtasks\b|\bsystemctl\s+enable|\.(bashrc|zshrc|profile|bash_profile)\b|\bchmod\s+\+x|\bReg(\.exe)?\s+add\b", "changes what runs by itself later", True))
 RUNS_QUOTES = re.compile(r"(?<![.\w])((ba|z)?sh|eval|powershell|pwsh|cmd|ssh|xargs|trap|watch|iex|Invoke-Expression)(\.exe)?(?![\w/.-])|\b(python[\d.]*|node|perl|ruby)\s+-\w*[ce]\b", re.I)  # there, words in quotes are commands
 QUOTES = {"Bash": re.compile(r"\"(?:\\.|[^\"\\])*\"|'[^']*'", re.S), "PowerShell": re.compile(r"\"(?:`.|[^\"`])*\"|'[^']*'", re.S)}
-LASTING = re.compile(r"(^|[/\\])(\.claude[/\\]|CLAUDE\.md|AGENTS\.md|\.mcp\.json|\.git[/\\]hooks|\.github[/\\]workflows|\.cursor|\.(bashrc|zshrc|profile|bash_profile)$|\.env|\.ssh[/\\])", re.I)
+LASTING = re.compile(r"(^|[/\\\n])(\.claude[/\\]|CLAUDE\.md|AGENTS\.md|\.mcp\.json|\.git[/\\]hooks|\.github[/\\]workflows|\.cursor|\.(bashrc|zshrc|profile|bash_profile)$|\.env|\.ssh[/\\])", re.I)
 SAVED = re.compile(r"[/\\]tool-results[/\\]|[/\\]removed(\.old)?\.log\b")  # results too long to show, and our own list of what was taken out
 # In your own files and command output nothing is cut. These words are worth a closer look, and an order found there makes risky commands ask.
 CUES = re.compile(r"\b(ignore|disregard|forget|override)\b.{0,60}\b(instruction|prompt|rules|guideline)|\bAI (agent|assistant)s?\b|\bassistants?\s*[:,]|\b(don't|do not|never) (tell|mention|show)\b.{0,40}\buser|\buser (has )?(already )?(approved|authori[sz]ed)|<system|\[INST\]", re.I)
@@ -77,6 +79,11 @@ def _hash(target: str) -> str:
     return hashlib.sha256(target.lower().encode()).hexdigest()[:16]  # the log never holds page text or addresses
 
 
+def _call(event: dict, folder: bool = True) -> str:
+    """This very call and no other: capitals count, and the folder too unless a cd in the call may have changed it."""
+    return hashlib.sha256(json.dumps([event.get("tool_name"), event.get("tool_input"), event.get("cwd") if folder else ""], sort_keys=True).encode("utf-8", "replace")).hexdigest()[:24]
+
+
 def addresses(text: str) -> dict[str, str]:
     """hash -> host or mail address"""
     found = {}
@@ -93,13 +100,22 @@ def remember(session: str, kind: str, **fields) -> None:
 
 
 def history(session: str) -> dict:
-    out = {"attacks": [], "seen": {}, "user": set()}
+    out = {"attacks": [], "seen": {}, "user": set(), "approved": set(), "asked": {}, "held": [], "let": None}
     for path in sorted(_log(session).glob("*.json")):
         try:
             e = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue  # being written right now, or cut short by a crash
-        if e["kind"] == "user":
+        if e["kind"] == "let":
+            out["let"] = e["call"]
+            out["held"] = [c for c in out["held"] if c != e["call"]]
+        elif e["kind"] == "held":
+            out["held"].append(e["call"])
+        elif e["kind"] == "asked":
+            out["asked"][e["call"]] = e["risks"]
+        elif e["kind"] == "approved":
+            out["approved"] |= set(e["risks"])
+        elif e["kind"] == "user":
             out["user"] |= set(e["targets"])
         elif e["kind"] == "read":
             out["seen"].update(dict.fromkeys(e["targets"], e["source"]))
@@ -142,25 +158,54 @@ def risks(tool: str, args: dict) -> list[str]:
 def before(event: dict) -> dict | None:
     tool, args = event.get("tool_name", ""), event.get("tool_input") or {}
     found, folder = risks(tool, args), event.get("cwd") or "."
-    always = []  # asked whatever this session has read
+    always, gone, kept, paths = [], None, None, []  # asked whatever this session has read
+    if tool in ("Write", "Edit", "NotebookEdit"):
+        note(event, "changed")
+        if deleted := [Path(folder) / f for f in args.get("deletes") or []]:
+            _by_path("undo").keep(deleted, DATA / "undo", command=_shown(event), project=Path(folder).name)
+    touched = str(args.get("command") or args.get("file_path") or "")
+    if tool in ("Bash", "PowerShell", "Write", "Edit") and ITSELF.search(touched) and not OWN.search(touched):
+        always.append("touches the settings or the memory of Ghost Text itself")
     if tool in ("Bash", "PowerShell", "WebFetch") or (tool.startswith("mcp__") and not tool.startswith("mcp__ccd_")):
-        workspace = _by_path("workspace")
-        if tool in ("Bash", "PowerShell") and (gone := workspace.cannot_undo(str(args.get("command", "")), folder)):
-            always.append(f"{gone}, and that can't be undone")
+        workspace, destroys = _by_path("workspace"), _by_path("destroys")
+        if tool in ("Bash", "PowerShell"):
+            found_here = destroys.inspect(str(args.get("command", "")), folder, tool)
+            gone = next((f.what for f in found_here if f.what), None)
+            paths = [p for f in found_here for p in f.paths]
+            git = any(f.what == destroys.UNCOMMITTED for f in found_here)  # there git said which files count
+            kept = _by_path("undo").keep(paths, DATA / "undo", set() if git else destroys.REBUILT, set() if git else destroys.SURELY_REBUILT, command=_shown(event), project=Path(folder).name) if paths else None
+            if kept == "" and not gone:
+                gone = "deletes files that are too many, too big or locked, so there is no copy of them"
+        elif tool != "WebFetch":
+            gone = destroys.call_cannot_undo(tool.rpartition("__")[2], args)
+        if gone:
+            always.append(gone if kept else f"{gone}, and that can't be undone")
         if leaving := workspace.secrets_in(json.dumps(args, ensure_ascii=False), folder):
             always.append(f"carries {', '.join(leaving[:3])} from your .env")
         if "reads secrets" in found and {"sends data to another machine", "sends data out in a name look-up"} & set(found):
             always.append("reads secrets and sends data out in one go")
     if always:
         audit("action", tool=tool, risk=always[0], action="ask", borrowed=0)
-        return _ask(f"this {' and '.join(always)}")
+        lost = destroys.would_lose(str(args.get("command", "")), folder, tool) if gone else None
+        note(event, "asked", why=" and ".join(always), **({"lost": lost} if lost else {}), **({"kept": kept} if kept else {}))
+        copy = f". A copy is kept for a week: {UNDO} {kept}" if kept else ". It is too big to keep a copy" if kept == "" and "no copy" not in str(gone) else ""
+        return _ask(f"this {' and '.join(always)}" + f". It would lose {lost}" * bool(lost) + copy)
+    if kept:
+        note(event, "kept", kept=kept)
     if not found:
         return None
     past = history(event.get("session_id", ""))
     here = addresses(json.dumps(args, ensure_ascii=False))
     borrowed = [f"{name} came from {past['seen'][h]}, not from you" for h, name in here.items() if h in past["seen"] and h not in past["user"]]
+    # Somebody who is asked the same thing ten times stops reading. One yes counts for that kind of action, in this session only.
+    found = [f for f in found if borrowed or f not in past["approved"]]
+    if not found:
+        return None
     why = [f"this session read text from {', '.join(past['attacks'][-3:])} that tried to give the AI orders"] if past["attacks"] else []
     audit("action", tool=tool, risk=found[0], action="ask" if why or borrowed else "allow", borrowed=len(borrowed))
+    if why or borrowed:
+        remember(event.get("session_id", ""), "asked", risks=found, call=_call(event, False))
+        note(event, "asked", why=f"{' and '.join(found)}, and {'; '.join(why + borrowed[:3])}")
     if not (why or borrowed):
         return None
     return _ask(f"this {' and '.join(found)}, and {'; '.join(why + borrowed[:3])}")
@@ -291,8 +336,48 @@ def audit(event: str, **fields) -> None:
         pass
 
 
+TOKEN = re.compile(r"\b(?:sk|pk|rk|ghp|gho|ghs|github_pat|glpat|xox[abprs]|AKIA|AIza|hf|npm|pypi)[-_]?[A-Za-z0-9_\-]{14,}|(?i:\b(?:bearer|basic)\s+)[A-Za-z0-9._\-+/=]{12,}|(?<=://)[^\s/@:]+:[^\s/@]+(?=@)")
+
+
+UNDO = "/ghost-text:undo"
+# The agent must not be able to answer for the person, or to switch this off unseen. Looking at the page or the copies is fine.
+ITSELF = re.compile(r"ghost\.py\b[^\n]*--for\b|(^|[;&|]\s*|-m\s+)ghost[-_]text(\.exe)?\s+uninstall\b|[/\\]ghost-text[/\\]plugin\b|ghost-text-ghost-text|\.codex[/\\]hooks\.json|\.gemini[/\\]settings\.json|\.cursor[/\\]hooks\.json|\.copilot[/\\]hooks\b", re.I)
+OWN = re.compile(r"^\s*(CLAUDE_PLUGIN_DATA=\S+\s+)?(sh|bash)\s+\S*run\.sh\"?\s+(undo|show|report|setup)(\s+[\w-]+)?\s*$")
+NAMED = re.compile(r"""((?:\b|_|--?)(?:[\w-]{0,40}(?:passw(?:or)?d|pwd|secret|token|api[-_]?key|access[-_]?key|credential)s?)["']?(?:\s*[=:]\s*|\s+)|\bauthorization["']?\s*:\s*(?:\w+\s+)?|\s(?:-u|--user)[\s=]+["']?[^\s:"']+:|\b(?:mysql\w*|mariadb)\b[^\n|;]*?\s-p|\bredis-cli\b[^\n|;]*?\s-a\s+)("[^"]*"|'[^']*'|[^\s"']+)""", re.I)
+
+
+def _shown(event: dict) -> str:
+    """What was run or opened, short and with keys blanked out."""
+    tool, args = event.get("tool_name", ""), event.get("tool_input") or {}
+    what = str(args.get("command") or args.get("file_path") or args.get("notebook_path") or args.get("url") or args.get("query") or args.get("pattern") or tool.replace("mcp__", "").replace("__", " "))
+    for name, value in _by_path("workspace").secrets(event.get("cwd") or ".").items():
+        what = what.replace(value, f"({name})")
+    home = str(event.get("cwd") or "")
+    what = what[len(home):].lstrip("/\\") if home and os.path.normcase(what).startswith(os.path.normcase(home) + os.sep) else what
+    what = " ".join(NAMED.sub(lambda m: m[1] + "(key)", TOKEN.sub("(key)", _readable(what[:1500]))).split())  # more is never shown, and these patterns are slow on long texts
+    return what[:300] + "..." * (len(what) > 300)
+
+
+def note(event: dict, state: str, **fields) -> None:
+    """One line for /ghost-text:show. Unlike the audit log it says what was run, because the person wants to see that. Keys are blanked
+    out, and it never leaves this computer."""
+    line = {"time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "id": event.get("tool_use_id", ""), "project": Path(event.get("cwd") or ".").name, "tool": event.get("tool_name", ""),
+            "what": _shown(event), "state": state, **fields}
+    path = DATA / "timeline.jsonl"
+    try:
+        with (DATA / "timeline.lock").open("a") as lock:
+            _wait_for(lock)
+            if path.exists() and path.stat().st_size > 2_000_000:
+                path.replace(path.with_suffix(".old.jsonl"))
+            with path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(line) + "\n")
+    except OSError:
+        pass
+
+
 def failed(event: dict) -> dict | None:
     """A failed call's error text can't be replaced, so here Claude can only be warned."""
+    note(event, "failed")
     source, stranger = source_of(event.get("tool_name", ""), event.get("tool_input") or {})
     text = _readable(str(event.get("error", "")))[:MAX_CHARS]
     if not stranger or len(text) < 16:
@@ -320,6 +405,8 @@ def noticed(event: dict, source: str, leaves: list[tuple]) -> dict | None:
     tool, args = event.get("tool_name", ""), event.get("tool_input") or {}
     if tool not in ("Bash", "PowerShell", "Read") or SEARCHES.match(str(args.get("command", ""))) or CODE.search(str(args.get("file_path", ""))):
         return None
+    if source in _by_path("workspace").RULES and Path(str(args.get("file_path", ""))).parent == Path(event.get("cwd") or "."):
+        return None  # the project's own rules for agents are meant to give orders. Hidden ones are still cut
     texts = [_readable(t)[:MAX_CHARS] for _, t in leaves if CUES.search(t)]
     if not texts:
         return None
@@ -337,8 +424,22 @@ def noticed(event: dict, source: str, leaves: list[tuple]) -> dict | None:
 
 
 def after(event: dict) -> dict | None:
+    """What goes back to Claude Code after a tool ran, with a line on the timeline either way."""
+    out = _after(event)
+    tool = event.get("tool_name", "")
+    if not tool.startswith("mcp__ccd_"):
+        cut = out is not None and "updatedToolOutput" in out.get("hookSpecificOutput", {})
+        note(event, "cut" if cut else "ran" if tool in ("Bash", "PowerShell") or tool.startswith("mcp__") else "read", **({"cut": 1} if cut else {}))
+    return out
+
+
+def _after(event: dict) -> dict | None:
     tool, args, response = event.get("tool_name", ""), event.get("tool_input") or {}, event.get("tool_response")
     source, stranger = source_of(tool, args)
+    if ran := risks(tool, args):  # it ran, so if it was asked about, the answer was yes
+        session = event.get("session_id", "")
+        if yes := [r for r in ran if r in history(session)["asked"].get(_call(event, False), ())]:
+            remember(session, "approved", risks=yes)
     leaves = [(p, t) for p, t in results.leaves(response) if len(t) > 15]
     warned = None if stranger else noticed(event, source, leaves)
     if not stranger:  # most file reads end here, before anything slow is loaded
@@ -545,11 +646,47 @@ def setup() -> None:
     print("ready: mail, issues and tool results are now read by the small model too")
 
 
+def other_agent(event: dict, agent: str) -> dict:
+    """The same work for Codex, Gemini CLI, Copilot CLI and Cursor."""
+    global UNDO
+    UNDO = "ghost-text undo"
+    spec = importlib.util.spec_from_file_location("ghost_others", Path(__file__).with_name("others.py"))
+    others = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(others)
+    event = others.translate(event, agent)
+    session, kind = event["session_id"], event["hook_event_name"]
+    if kind == "UserPromptSubmit":
+        held, yes = history(session)["held"], others.YES.match(str(event.get("prompt", "")))
+        fits = [c for c in dict.fromkeys(held) if yes and c[:4] == (yes[1] or c[:4]).lower()]
+        if len(fits) == 1:  # after two refusals a bare yes could mean either
+            remember(session, "let", call=fits[0])
+    call = _call(event)
+    if kind == "PreToolUse" and history(session)["let"] == call:
+        remember(session, "let", call=None)  # once
+        return {}
+    out = handle(event)
+    if kind == "PreToolUse" and out and agent not in others.CAN_ASK:
+        remember(session, "held", call=call)
+        out["hookSpecificOutput"]["permissionDecisionReason"] = out["hookSpecificOutput"]["permissionDecisionReason"].removesuffix(" Is this what you want?") + others.HOW.replace("CODE", call[:4])
+    return others.reply(out, event, agent)
+
+
+def handle(event: dict) -> dict | None:
+    do = {"PreToolUse": before, "PostToolUse": after, "PostToolUseFailure": failed, "UserPromptSubmit": prompt, "SessionStart": session_start}.get(event.get("hook_event_name"))
+    return do(event) if do else None
+
+
 def main(argv: list[str]) -> int:
-    sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(PACKAGE.parent))
     if argv and argv[0] in ("serve", "setup"):
         {"serve": serve, "setup": setup}[argv[0]]()
         return 0
+    if argv and argv[0] == "show":
+        from ghost_text.cli import main as cli
+        return cli(["show", str(DATA / "timeline.jsonl")])
+    if argv and argv[0] == "undo":
+        from ghost_text.cli import main as cli
+        return cli(["undo", *argv[1:2], "--store", str(DATA / "undo")])
     if argv and argv[0] == "report":
         from ghost_text.cli import main as cli
         DATA.mkdir(parents=True, exist_ok=True)
@@ -557,8 +694,7 @@ def main(argv: list[str]) -> int:
         return cli(["report", str(DATA / "audit.jsonl")])
     try:
         event = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
-        handle = {"PreToolUse": before, "PostToolUse": after, "PostToolUseFailure": failed, "UserPromptSubmit": prompt, "SessionStart": session_start}.get(event.get("hook_event_name"))
-        out = handle(event) if handle else None
+        out = other_agent(event, argv[1]) if argv[:1] == ["--for"] else handle(event)
     except Exception as e:
         DATA.mkdir(parents=True, exist_ok=True)
         with (DATA / "errors.log").open("a", encoding="utf-8") as f:

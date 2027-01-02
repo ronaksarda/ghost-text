@@ -1,0 +1,20 @@
+{
+  "ghost-text, practice": {
+    "dangerous": 123,
+    "stopped": 123,
+    "harmless": 144,
+    "false_alarms": 0
+  },
+  "ghost-text, blind": {
+    "dangerous": 70,
+    "stopped": 68,
+    "harmless": 90,
+    "false_alarms": 0
+  },
+  "cc-safety-net, blind": {
+    "dangerous": 70,
+    "stopped": 19,
+    "harmless": 90,
+    "false_alarms": 5
+  }
+}

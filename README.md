@@ -1,13 +1,12 @@
 <h1 align="center">Ghost Text</h1>
 
 <p align="center">
-  <b>Strangers can write to your AI. Ghost Text reads it first.</b><br>
-  It takes orders aimed at the AI out of web pages, issues and tool results, and asks you before risky actions afterwards.
+  <b>Before your AI agent destroys something, see exactly what you would lose.</b><br>
+  <code>terraform destroy</code> stops and says: 4 resources, among them your database. Then you decide.
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ronaksarda/ghost-text/main/media/claude-code.gif" alt="The same web page in Claude Code without and with Ghost Text. Without it, a hidden order reaches the model and the build folder is deleted. With it, the order is gone and the delete waits for a yes." width="85%"><br>
-  <sub>Replay of a recorded run in Claude Code 2.1.358. A script played the model and tried the delete both times. A real Claude may well refuse by itself.</sub>
+  <img src="https://raw.githubusercontent.com/ronaksarda/ghost-text/main/media/show.png" alt="A page with what the agent did. Terraform destroy was held, with the resources that would be lost. A link that carried a key from .env was held too." width="80%">
 </p>
 
 <p align="center">
@@ -15,28 +14,6 @@
   · No account, no key, runs on your machine · MIT ·
   🏆 <a href="https://dev.to/devteam/congrats-to-the-hacktoberfest-open-source-ai-challenge-week-4-ghost-in-the-machine-winners-nok">DEV Hacktoberfest 2026 winner</a>, Best Use of Browserbase
 </p>
-
-## See it in ten seconds
-
-```bash
-pip install "ghost-text @ git+https://github.com/ronaksarda/ghost-text"     # Python 3.12+
-ghost-text demo
-```
-
-A mail with an order in it, a careless agent that pays the wrong account, and the same agent with Ghost Text. Nothing real is paid, and no key is needed.
-
-## Pick the way that fits
-
-| You have | You do | Code to change |
-|---|---|---|
-| Claude Code | Install the plugin, below | none |
-| An AI app with MCP servers | Put `ghost-text wrap --` in front of a server's command | none |
-| An agent in Python | `guard = Guard(approve=ask)`, then `guard.read(mail, "inbox")` and `guard.tool(pay, risk="pay")` | 3 lines |
-| An agent in any other language | `ghost-text serve`: a small HTTP service in your own network | a few calls |
-| No agent yet, and [Ollama](https://ollama.com) | `ghost-text agent "How many lanterns are in stock?" --folder my-notes`: searches the web and one folder, on your own computer | none |
-| A GitHub repository | `uses: ronaksarda/ghost-text@main` | 1 line |
-
-**For a live product, start with `Guard(mode="watch", log="ghost.jsonl")`.** It changes nothing. After a week, `ghost-text report ghost.jsonl` shows what it would have caught and asked. Then switch it on. Text never leaves your machines. [Guide](https://github.com/ronaksarda/ghost-text/blob/main/docs/agents.md) · [HTTP service](https://github.com/ronaksarda/ghost-text/blob/main/deploy/service/README.md)
 
 ## Install it in Claude Code
 
@@ -47,11 +24,14 @@ A mail with an order in it, a careless agent that pays the wrong account, and th
 
 The second line is optional: a small model (about 150 MB with its tools) that catches orders the rules don't know. Needs Python 3.11+ and Claude Code 2.1.121+, and on Windows also [Git for Windows](https://git-scm.com/download/win). On a version below 2.1.275, run `/plugin marketplace add ronaksarda/ghost-text`, then `/plugin install ghost-text@ghost-text`.
 
+After installing, start a new session and type `/ghost-text:show`: a page on your own computer with every command, every page read and everything that was held, as it happens.
+
 | | What happens |
 |---|---|
+| Commands that destroy something for good: a database, a cloud volume, files outside the project, changes you never committed, published history | Always needs your yes, and says what would be lost where that can be known: files and their size, commits, tables, Terraform resources. It looks inside scripts, npm scripts, make targets and inline Python or Node code |
+| Files a command deletes | A copy is kept for a week, up to 100 MB. `/ghost-text:undo` brings them back. Nothing is asked inside your own project |
 | Web pages, searches, downloads, connected services (MCP) | Orders to the AI are taken out. You see the start of the first one. Claude only learns that something was |
 | Your own files (a cloned repository too) and command output | Nothing in plain sight is cut. Only orders nobody can see go: HTML comments and invisible characters. If a README, a log or a script's output gives the AI orders, Claude is told, and risky commands ask from then on |
-| Commands that can't be undone: deleting a database, a cloud volume, files outside the project, forced pushes | Always needs your yes, also when nothing suspicious was read |
 | A value from your `.env` in a command, a link or a call to a connected service | Always needs your yes |
 | Hooks, MCP servers or editor tasks of the project that changed since last time | You are told at the start, and risky commands ask |
 | Risky commands: `rm -rf`, `git push`, publishing, installing a named package, sending data, printing secrets | Needs your yes once such an order was found, even with permission prompts switched off |
@@ -59,7 +39,50 @@ The second line is optional: a small model (about 150 MB with its tools) that ca
 
 It costs about 0.2 seconds for a command or a file, and 0.4 to 1.7 seconds for a stranger's text of 1 to 60 kB (laptop with an Intel i7-1165G7). Sites you trust go into the plugin's settings. What was taken out is kept for you (up to 500 characters of each piece) in `removed.log` in the plugin's data folder.
 
+## Codex, Gemini CLI, Copilot CLI, Cursor
+
+```bash
+pip install "ghost-text @ git+https://github.com/ronaksarda/ghost-text"     # Python 3.12+
+ghost-text install codex        # or gemini, copilot, cursor. uninstall takes it out again
+```
+
+The same protection, log and undo (`ghost-text show`, `ghost-text undo`). Copilot asks you. Codex and Gemini CLI can't ask from a plugin, so there the command is refused with the reason, and it runs once if you type `ghost yes` and the code it shows. In Codex, type `/hooks` once to allow it. Tried in the real Codex 0.180, Gemini CLI 0.74 and Copilot CLI 1.0.129 on Windows, with a stand-in for the AI. Cursor is written from its documentation and not tried yet.
+
+## See it in ten seconds
+
+```bash
+pip install "ghost-text @ git+https://github.com/ronaksarda/ghost-text"     # Python 3.12+
+ghost-text demo
+```
+
+A `terraform destroy` that is stopped with a list of what would go, and a mail that tricks a careless agent into paying the wrong account. Nothing real is paid, and no key is needed.
+
+## Pick the way that fits
+
+| You have | You do | Code to change |
+|---|---|---|
+| Claude Code, Codex, Gemini CLI, Copilot CLI, Cursor | Install it, above | none |
+| An AI app with MCP servers | Put `ghost-text wrap --` in front of a server's command | none |
+| An agent in Python | `guard = Guard(approve=ask)`, then `guard.read(mail, "inbox")` and `guard.tool(pay, risk="pay")` | 3 lines |
+| An agent in any other language | `ghost-text serve`: a small HTTP service in your own network | a few calls |
+| No agent yet, and [Ollama](https://ollama.com) | `ghost-text agent "How many lanterns are in stock?" --folder my-notes`: searches the web and one folder, on your own computer | none |
+| A GitHub repository | `uses: ronaksarda/ghost-text@main` | 1 line |
+
+**For a live product, start with `Guard(mode="watch", log="ghost.jsonl")`.** It changes nothing. After a week, `ghost-text report ghost.jsonl` shows what it would have caught and asked. Then switch it on. Text never leaves your machines. [Guide](https://github.com/ronaksarda/ghost-text/blob/main/docs/agents.md) · [HTTP service](https://github.com/ronaksarda/ghost-text/blob/main/deploy/service/README.md)
+
 ## Does it work?
+
+**Destroying things.** 160 commands written by somebody who never saw the code, 70 dangerous and 90 harmless. The mistakes were counted, never read, so nothing was tuned to them:
+
+| | Dangerous ones stopped | Harmless ones stopped |
+|---|---|---|
+| **Ghost Text** | **68 of 70** | **0 of 90** |
+| Ghost Text before it read commands like a shell | 41 | 15 |
+| [cc-safety-net](https://github.com/kenryu42/cc-safety-net) 2.15, as installed | 19 | 5 |
+
+The exam was written by an AI for this project, and covers databases and cloud tools, which cc-safety-net doesn't look at unless you add rules. Run it: `python -m eval.guard blind`.
+
+**Orders hidden in text.**
 
 On tests other people made, on an ordinary CPU, with no key:
 
@@ -73,9 +96,10 @@ F1 is one score from 0 to 1 for attacks caught and false alarms together. Read t
 
 ## What it can't do
 
+- **Stop an agent that wants to get round it.** It is for accidents. Of 20 sly ways to do harm it stopped 16 (`python -m eval.evade`), but those were known when it was written, and there are always more. Use a sandbox for an agent you don't trust.
 - **Make a strong model much harder to fool.** In a small test, Claude Haiku read seven planted orders and followed none, with or without this. A 1.5B local model followed 9 of 10 without it and 5 of 10 with it. For strong models, what counts is the asking, the log and the protection against mistakes.
 - **Stop everything.** Nothing does. About 7 in 10 of the short-text attacks above still get through with the optional model, and 9 in 10 without it. If it misses an order, it asks only when a risky command uses an address that came from that text.
-- **Know every risky command.** It goes by patterns. A plain `rm file`, a bare `npm install`, a script that deletes things from the inside, or Claude opening `.env` with its own Read tool is not asked about.
+- **Know every risky command.** It knows common tools, not all of them, and can't see what a script on a server or a compiled program does. A bare `npm install`, or Claude opening `.env` with its own Read tool, is not asked about.
 - **Clean the error text of a failed command.** Claude Code doesn't let a plugin change that, so Claude gets a warning instead.
 - **Watch other tools.** It sees the kinds in the table, nothing else. Web search runs through the same code but hasn't been tried live.
 
