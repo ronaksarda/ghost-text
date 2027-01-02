@@ -3,18 +3,41 @@
 gen.js is built from scanner/extract.js and rules/score.py so the extension and the server can never disagree
 about what a ghost is or how it scores. Load the extension/ folder unpacked in Chrome after running this.
 """
+
 import json
 import struct
 import sys
 import zlib
 from pathlib import Path
 
-from ghost_text.rules.score import ABOUT_ATTACKS, INJECTION, LOOKALIKES, PATTERNS, SECOND_PERSON, SPOKEN_TO, SUPPORTING, SUSPICIOUS, THIRD_PERSON
+from ghost_text.rules.score import (
+    ABOUT_ATTACKS,
+    INJECTION,
+    LOOKALIKES,
+    PATTERNS,
+    SECOND_PERSON,
+    SPOKEN_TO,
+    SUPPORTING,
+    SUSPICIOUS,
+    THIRD_PERSON,
+)
 
 HERE = Path(__file__).parent
 ROOT = HERE.parent
-GHOST = ["....####....", "..########..", ".##########.", ".##oo##oo##.", ".##oo##oo##.", "############",
-         "############", "############", "############", "############", "##.###.###.#", "#...#...#..."]
+GHOST = [
+    "....####....",
+    "..########..",
+    ".##########.",
+    ".##oo##oo##.",
+    ".##oo##oo##.",
+    "############",
+    "############",
+    "############",
+    "############",
+    "############",
+    "##.###.###.#",
+    "#...#...#...",
+]
 
 
 def png(size: int) -> bytes:
@@ -28,8 +51,12 @@ def png(size: int) -> bytes:
             row += bytes((236, 228, 214, 255) if c == "#" else (224, 20, 47, 255) if c == "o" else (0, 0, 0, 0))
         rows.append(bytes(row))
     chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b""))
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(b"".join(rows)))
+        + chunk(b"IEND", b"")
+    )
 
 
 def main(argv: list[str]) -> None:
@@ -43,7 +70,9 @@ def main(argv: list[str]) -> None:
         f"const GHOST_LOOKALIKES = {json.dumps(LOOKALIKES)};\n"
         f"const GHOST_REPORTED = {json.dumps([p.pattern for p in (ABOUT_ATTACKS, SPOKEN_TO, THIRD_PERSON, SECOND_PERSON)])};\n"
         f"const GHOST_LIMITS = {json.dumps({'injection': INJECTION, 'suspicious': SUSPICIOUS, 'supporting': sorted(SUPPORTING)})};\n"
-        f"const ghostExtract = {extract};\n", encoding="utf-8")
+        f"const ghostExtract = {extract};\n",
+        encoding="utf-8",
+    )
     for size in (16, 48, 128):
         (HERE / f"icon{size}.png").write_bytes(png(size if size % 12 == 0 else 12 * (size // 12 + 1)))
     manifest = json.loads((HERE / "manifest.json").read_text(encoding="utf-8"))

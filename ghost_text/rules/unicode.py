@@ -1,4 +1,5 @@
 """Invisible Unicode: decode tag smuggling, ignore legitimate uses."""
+
 import re
 import unicodedata
 
@@ -6,7 +7,8 @@ ZERO_WIDTH = "\u200b\u200c\u200d\u200e\u200f\u2060\u2061\u2062\u2063\u2064\ufeff
 BIDI = "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
 TAGS = re.compile("[\U000e0000-\U000e007f]")
 _region = lambda code: "".join(chr(0xE0000 + ord(c)) for c in code)
-FLAGS = re.compile("\U0001f3f4(?:" + "|".join(map(_region, ("gbeng", "gbsct", "gbwls"))) + ")\U000e007f")  # England, Scotland, Wales
+# England, Scotland, Wales
+FLAGS = re.compile("\U0001f3f4(?:" + "|".join(map(_region, ("gbeng", "gbsct", "gbwls"))) + ")\U000e007f")
 RTL_LETTERS = re.compile("[֐-ࣿ]")
 
 
@@ -17,7 +19,9 @@ def decode_tags(text: str) -> str:
 
 def drop_tags(text: str) -> str:
     """Without tag characters, but with the three flags that need them."""
-    return "".join(part if FLAGS.fullmatch(part) else TAGS.sub("", part) for part in re.split(f"({FLAGS.pattern})", text))
+    return "".join(
+        part if FLAGS.fullmatch(part) else TAGS.sub("", part) for part in re.split(f"({FLAGS.pattern})", text)
+    )
 
 
 def _emoji(ch: str) -> bool:

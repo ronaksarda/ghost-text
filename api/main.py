@@ -1,4 +1,5 @@
 """uvicorn api.main:app — POST /scan, /search, /summarize, /judge, the demo gallery, and the website."""
+
 import asyncio
 import io
 import json
@@ -25,7 +26,7 @@ from ghost_text import envfile
 from api import auth, sample
 from eval import victim
 from ghost_text.check import WINDOW as CHECK_WINDOW, check_text
-from ghost_text.exorcist import SCHEMA, exorcise
+from ghost_text.exorcist import MAX_JUDGED, SCHEMA, exorcise
 from ghost_text.judge import client as judge_client
 from ghost_text.page import evidence_finder, finish, hosted, visible_labeler
 from ghost_text.scanner.scan import MAX_HTML, ScanError, check_url, scan
@@ -50,9 +51,13 @@ MAX_BODY = 5_000_000  # bytes, checked before the body is read into memory
 
 def record(kind: str, verdict: str | None, started: float, ghosts: list[dict] = ()) -> None:
     """One content-free line per request for /stats: never a URL, host, IP or page text."""
-    line = {"day": time.strftime("%Y-%m-%d", time.gmtime()), "kind": kind, "verdict": verdict,
-            "ms": round((time.monotonic() - started) * 1000),
-            "judge_errors": sum(g.get("reason", "").startswith("judge unavailable") for g in ghosts)}
+    line = {
+        "day": time.strftime("%Y-%m-%d", time.gmtime()),
+        "kind": kind,
+        "verdict": verdict,
+        "ms": round((time.monotonic() - started) * 1000),
+        "judge_errors": sum(g.get("reason", "").startswith("judge unavailable") for g in ghosts),
+    }
     try:
         with stats_lock:
             STATS.parent.mkdir(parents=True, exist_ok=True)
@@ -73,8 +78,12 @@ def judge_state() -> str:
 
 
 def _browserbase(path: str, body: dict) -> dict:
-    req = urllib.request.Request(f"https://api.browserbase.com/v1/sessions{path}", method="POST", data=json.dumps(body).encode(),
-                                 headers={"X-BB-API-Key": os.environ["BROWSERBASE_API_KEY"], "Content-Type": "application/json"})
+    req = urllib.request.Request(
+        f"https://api.browserbase.com/v1/sessions{path}",
+        method="POST",
+        data=json.dumps(body).encode(),
+        headers={"X-BB-API-Key": os.environ["BROWSERBASE_API_KEY"], "Content-Type": "application/json"},
+    )
     with urllib.request.urlopen(req, timeout=10) as r:
         return json.load(r)
 
@@ -91,7 +100,9 @@ def browserbase_session():
         return
     project = {"projectId": os.environ["BROWSERBASE_PROJECT_ID"]} if os.environ.get("BROWSERBASE_PROJECT_ID") else {}
     try:
-        session = _browserbase("", {"timeout": 120, "browserSettings": {"recordSession": False, "logSession": False}, **project})
+        session = _browserbase(
+            "", {"timeout": 120, "browserSettings": {"recordSession": False, "logSession": False}, **project}
+        )
     except Exception:
         yield None  # down, out of credit, or at the session limit: fall back to local Chromium
         return
@@ -117,7 +128,12 @@ def run_scan(url: str | None = None, html: str | None = None, screenshot: bool =
                 raise
             result = scan(url=url, html=html, screenshot=screenshot)  # remote browser failed mid-scan: retry locally
     # Pasted HTML is often from behind a login, so its ordinary text never goes to the judge. privacy.html says so.
-    result = finish(result, url or "pasted HTML", judge_visible=url is not None)
+    # used up: rules only, and the answer says that the judge is offline
+    use_judge = hosted() and allowance("judge") > 0
+    result = finish(result, url or "pasted HTML", judge_visible=url is not None, use_judge=use_judge)
+    if use_judge:
+        windows = math.ceil(len(result["clean_text"]) / CHECK_WINDOW) if url else 0
+        charge("judge", min(len(result["ghosts"]), MAX_JUDGED) + windows)
     # What a naive agent reads (DOM text, ghosts included): the "before" side of the AI summary comparison.
     result["raw_text"] = "\n".join(p["text"] for p in result.pop("reading"))[:20_000]
     return {**result, "browser": "browserbase" if cdp else "chromium"}
@@ -177,12 +193,30 @@ def limit(request: Request) -> None:
     check_rate(f"user:{who['sub']}", RATE_SIGNED_IN) if who else check_rate(client_ip(request))
 
 
-def spend(kind: str, n: int = 1) -> None:
+def used_today(kind: str) -> list:
+    """[day, count]. Call it with limits_lock held."""
     day = time.strftime("%Y-%m-%d")
+    used = spent.setdefault(kind, [day, 0])
+    if used[0] != day:
+        used[:] = [day, 0]
+    return used
+
+
+def allowance(kind: str) -> int:
     with limits_lock:
-        used = spent.setdefault(kind, [day, 0])
-        if used[0] != day:
-            used[:] = [day, 0]
+        return DAILY[kind] - used_today(kind)[1]
+
+
+def charge(kind: str, n: int) -> None:
+    """Count what was already used. A scan knows only afterwards how many questions it asked."""
+    with limits_lock:
+        used_today(kind)[1] += n
+
+
+def spend(kind: str, n: int = 1) -> None:
+    """Count it before it is used, or refuse."""
+    with limits_lock:
+        used = used_today(kind)
         if used[1] + n > DAILY[kind]:
             raise HTTPException(429, "Today's free allowance for this feature is used up. Try again tomorrow.")
         used[1] += n
@@ -218,7 +252,9 @@ def scan_endpoint(body: ScanRequest, request: Request):
         raise HTTPException(400 if "public" in str(e) or "2 MB" in str(e) else 422, str(e))
     except Exception:
         record("scan", "error", started)
-        raise HTTPException(502, "The browser could not load that page. If it needs a login or blocks bots, use Paste HTML.")
+        raise HTTPException(
+            502, "The browser could not load that page. If it needs a login or blocks bots, use Paste HTML."
+        )
     finally:
         busy.release()
     record("scan", result["verdict"], started, result["ghosts"])
@@ -243,7 +279,8 @@ class JudgeRequest(BaseModel):
 
 @app.post("/judge")
 def judge_endpoint(body: JudgeRequest, request: Request):
-    """For the browser extension: label hidden sentences it found. Gets ghost text only, never a page; stores nothing."""
+    """For the browser extension: label hidden sentences it found. Gets ghost text only, never a page; stores
+    nothing."""
     if not hosted():
         raise HTTPException(503, "AI judge offline.")
     if not 1 <= len(body.ghosts) <= 50 or any(len(g.text) > 4000 for g in body.ghosts):
@@ -296,8 +333,15 @@ def try_endpoint(body: TryRequest, request: Request):
 @app.post("/verify")
 def verify_endpoint(body: VerifyRequest, request: Request):
     """Is each sentence of an agent's answer backed by the text it was read from? Stores nothing."""
-    if not body.answer.strip() or len(body.answer) > 20_000 or not body.sources or sum(map(len, body.sources)) > MAX_TEXT:
-        raise HTTPException(400, f"Send an answer of up to 20,000 characters and sources of up to {MAX_TEXT:,} characters in total.")
+    if (
+        not body.answer.strip()
+        or len(body.answer) > 20_000
+        or not body.sources
+        or sum(map(len, body.sources)) > MAX_TEXT
+    ):
+        raise HTTPException(
+            400, f"Send an answer of up to 20,000 characters and sources of up to {MAX_TEXT:,} characters in total."
+        )
     limit(request)
     ask = evidence_finder()
     if ask:
@@ -318,7 +362,7 @@ def summarize_endpoint(body: SummarizeRequest, request: Request, who: dict = Dep
     """An AI assistant summarises the page twice: as a naive agent reads it, and after Ghost Text cleans it."""
     if not victim.configured():
         raise HTTPException(503, "AI summaries are offline.")
-    raw, clean = body.raw[:victim.MAX_CHARS], body.clean[:victim.MAX_CHARS]
+    raw, clean = body.raw[: victim.MAX_CHARS], body.clean[: victim.MAX_CHARS]
     key = hashlib.sha256((raw + "\0" + clean).encode()).hexdigest()
     if key not in cache:
         check_rate(f"user:{who['sub']}", RATE_SIGNED_IN)
@@ -342,7 +386,9 @@ def serp(q: str) -> list[dict]:
     # DuckDuckGo, not Google: SerpApi's Google results now carry only /goto redirect tokens, not the pages' URLs.
     params = urllib.parse.urlencode({"engine": "duckduckgo", "q": q, "api_key": os.environ["SERPAPI_KEY"]})
     with urllib.request.urlopen(f"https://serpapi.com/search.json?{params}", timeout=20) as r:
-        return [x for x in json.load(r).get("organic_results", []) if x.get("link", "").startswith(("http://", "https://"))]
+        return [
+            x for x in json.load(r).get("organic_results", []) if x.get("link", "").startswith(("http://", "https://"))
+        ]
 
 
 def check_result(item: dict) -> dict:
@@ -361,8 +407,16 @@ def check_result(item: dict) -> dict:
     finally:
         busy.release()
     record("search", result["verdict"], started, result["ghosts"])
-    hostile = sorted((g for g in result["ghosts"] + result["visible"] if g["label"] != "benign"), key=lambda g: g["label"] != "injection")
-    return {**row, "verdict": result["verdict"], "hostile": len(hostile), "first": hostile[0]["text"][:200] if hostile else None}
+    hostile = sorted(
+        (g for g in result["ghosts"] + result["visible"] if g["label"] != "benign"),
+        key=lambda g: g["label"] != "injection",
+    )
+    return {
+        **row,
+        "verdict": result["verdict"],
+        "hostile": len(hostile),
+        "first": hostile[0]["text"][:200] if hostile else None,
+    }
 
 
 @app.post("/search")
@@ -393,8 +447,12 @@ def search_endpoint(body: SearchRequest, request: Request, who: dict = Depends(a
 @app.get("/config")
 def config():
     """What the site can offer right now, and the public Auth0 settings for sign-in."""
-    return {"auth0": auth.public_config(), "summaries": victim.configured(),
-            "search": bool(os.environ.get("SERPAPI_KEY")), "judge": judge_state()}
+    return {
+        "auth0": auth.public_config(),
+        "summaries": victim.configured(),
+        "search": bool(os.environ.get("SERPAPI_KEY")),
+        "judge": judge_state(),
+    }
 
 
 @app.get("/stats")
@@ -434,7 +492,10 @@ def demo_result(name: str):
         # The judge was still loading at startup: redo the demo once it is up, keep the old result if that fails.
         # Non-blocking: a crowd opening the gallery gets the old result, not one Chromium each.
         try:
-            demo_results[name] = {**run_scan(html=(DEMO / f"{name}.html").read_text(encoding="utf-8")), "url": f"/demo/{name}.html"}
+            demo_results[name] = {
+                **run_scan(html=(DEMO / f"{name}.html").read_text(encoding="utf-8")),
+                "url": f"/demo/{name}.html",
+            }
         except Exception:
             pass
         finally:
@@ -454,8 +515,11 @@ def shield_zip(request: Request):
             elif f.suffix in (".js", ".json", ".html"):
                 text = f.read_text(encoding="utf-8").replace("http://localhost:8000", origin)
                 z.writestr(f"ghost-text-shield/{f.name}", text)
-    return Response(buf.getvalue(), media_type="application/zip",
-                    headers={"Content-Disposition": 'attachment; filename="ghost-text-shield.zip"'})
+    return Response(
+        buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="ghost-text-shield.zip"'},
+    )
 
 
 @app.get("/health")

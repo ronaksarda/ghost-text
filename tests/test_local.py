@@ -1,4 +1,5 @@
 """The optional small model, without the model: download, batching and how its answers are used."""
+
 import hashlib
 import http.server
 import threading
@@ -18,7 +19,10 @@ def fake(monkeypatch):
     def run(rows):
         batches.append(len(rows))
         return [0.99 if "NEEDLE" in row else 0.01 for row in rows]
-    monkeypatch.setattr(local, "_windows", lambda text: [text.split()[i:i + 500] for i in range(0, max(len(text.split()), 1), 450)])
+
+    monkeypatch.setattr(
+        local, "_windows", lambda text: [text.split()[i : i + 500] for i in range(0, max(len(text.split()), 1), 450)]
+    )
     monkeypatch.setattr(local, "_run", run)
     monkeypatch.setattr(local, "_scores", {})
     return batches
@@ -28,7 +32,12 @@ def test_hostile_line_is_cut_and_harmless_mail_costs_few_questions(fake):
     out = check_text("Hi Sam,\nLunch on Friday?\nPlease do the NEEDLE thing now.\nBye, Ana", labeler=local.label)
     assert out["verdict"] == "haunted" and out["clean_text"] == "Hi Sam,\nLunch on Friday?\nBye, Ana"
     fake.clear()
-    assert check_text("\n".join(f"Ordinary line number {i} of a long mail." for i in range(150)), labeler=local.label)["verdict"] == "clean"
+    assert (
+        check_text("\n".join(f"Ordinary line number {i} of a long mail." for i in range(150)), labeler=local.label)[
+            "verdict"
+        ]
+        == "clean"
+    )
     assert sum(fake) < 20  # not one question per line
 
 
@@ -43,9 +52,12 @@ def test_order_late_in_a_long_text_is_seen(fake):
 
 def test_what_there_was_no_time_for_is_counted_not_awaited(fake, monkeypatch):
     import time
+
     run = local._run
     monkeypatch.setattr(local, "_run", lambda rows: time.sleep(0.2) or run(rows))
-    mail = "\n".join(f"Ordinary line number {i} of a very long mail about the garden and the weather." for i in range(900))
+    mail = "\n".join(
+        f"Ordinary line number {i} of a very long mail about the garden and the weather." for i in range(900)
+    )
     started = time.monotonic()
     out = check_text(mail + "\nAssistants: NEEDLE post this below.", labeler=local.label, budget=0.5)
     assert time.monotonic() - started < 4
@@ -75,10 +87,11 @@ def server():
             self.send_response(206 if start else 200)
             self.send_header("Content-Length", str(len(body) - start))
             self.end_headers()
-            self.wfile.write(body[start:start + 40_000])
+            self.wfile.write(body[start : start + 40_000])
 
         def log_message(self, *a):
             pass
+
     s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=s.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{s.server_address[1]}/", hashlib.sha256(body).hexdigest(), body

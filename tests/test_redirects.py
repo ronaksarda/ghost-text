@@ -1,4 +1,5 @@
 """Every hop is checked before it is requested: two local servers, of which only the first counts as public."""
+
 import http.server
 import json
 import subprocess
@@ -22,16 +23,20 @@ class Site:
                 site.hits.append(self.path)
                 where, _, query = self.path.partition("?to=")
                 self.send_response(302 if where == "/go" else 200)
-                self.send_header("Location", urllib.parse.unquote(query)) if where == "/go" else self.send_header("Content-Type", "text/html")
+                self.send_header("Location", urllib.parse.unquote(query)) if where == "/go" else self.send_header(
+                    "Content-Type", "text/html"
+                )
                 self.send_header("Access-Control-Allow-Origin", "*")
                 self.send_header("Access-Control-Allow-Headers", "*")
                 self.end_headers()
                 if where != "/go":
                     self.wfile.write(site.pages.get(self.path, "").encode())
+
             do_POST = do_OPTIONS = do_GET
 
             def log_message(self, *a):
                 pass
+
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -51,6 +56,7 @@ def sites(monkeypatch):
     def only_first(url):
         parts = urllib.parse.urlsplit(url)
         return parts.scheme in ("data", "blob", "about") or parts.port == public.port
+
     monkeypatch.setattr("ghost_text.scanner.guard.is_public_url", only_first)
     monkeypatch.setattr("ghost_text.scanner.scan.is_public_url", only_first)
     monkeypatch.setattr("ghost_text.scanner.scan.NO_LOCAL", "")  # the public server is a local one here
@@ -64,9 +70,21 @@ def sites(monkeypatch):
 def remote(tmp_path):
     """A browser somebody else started, as with cdp_url."""
     from playwright.sync_api import sync_playwright
+
     with sync_playwright() as p:
         program = p.chromium.executable_path
-    browser = subprocess.Popen([program, "--headless=new", "--no-sandbox", "--remote-debugging-port=0", f"--user-data-dir={tmp_path}", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    browser = subprocess.Popen(
+        [
+            program,
+            "--headless=new",
+            "--no-sandbox",
+            "--remote-debugging-port=0",
+            f"--user-data-dir={tmp_path}",
+            "about:blank",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     ready = tmp_path / "DevToolsActivePort"
     try:
         for _ in range(300):
@@ -82,11 +100,11 @@ def remote(tmp_path):
 def page_with_every_kind(public, private):
     to = {k: go(private.url(f"/{k}")) for k in KINDS}
     to["twice"] = go(public.url(to["twice"]))
-    return f"""<p>Hello.</p><iframe src="{to['iframe']}"></iframe><img src="{to['img']}"><img src="{to['twice']}"><link rel="stylesheet" href="{to['css']}">
-        <script src="{to['js']}"></script><script>
-        fetch("{to['fetch']}", {{mode: "no-cors"}}).catch(() => 0); fetch("{to['preflight']}", {{headers: {{"x-a": "b"}}}}).catch(() => 0);
-        navigator.sendBeacon("{to['beacon']}", "x"); window.open("{to['popup']}");
-        new Worker(URL.createObjectURL(new Blob(["fetch('{public.url(to['worker'])}', {{mode: 'no-cors'}})"])));</script>"""
+    return f"""<p>Hello.</p><iframe src="{to["iframe"]}"></iframe><img src="{to["img"]}"><img src="{to["twice"]}"><link rel="stylesheet" href="{to["css"]}">
+        <script src="{to["js"]}"></script><script>
+        fetch("{to["fetch"]}", {{mode: "no-cors"}}).catch(() => 0); fetch("{to["preflight"]}", {{headers: {{"x-a": "b"}}}}).catch(() => 0);
+        navigator.sendBeacon("{to["beacon"]}", "x"); window.open("{to["popup"]}");
+        new Worker(URL.createObjectURL(new Blob(["fetch('{public.url(to["worker"])}', {{mode: 'no-cors'}})"])));</script>"""
 
 
 def check_all(public, private, **options):
@@ -114,7 +132,9 @@ def test_public_redirects_still_work(sites):
     found = scan(url=public.url(go(public.url("/end", "localhost"))))
     assert any("Arrived." in piece["text"] for piece in found["reading"])
     # Same origin as the page we ended on, not the one we asked for, so the frame is read.
-    assert [(g["text"], g["frame"]) for g in found["ghosts"]] == [("Hidden in the frame.", public.url("/inner", "localhost"))]
+    assert [(g["text"], g["frame"]) for g in found["ghosts"]] == [
+        ("Hidden in the frame.", public.url("/inner", "localhost"))
+    ]
     assert found["unscannable"] == []
 
 
@@ -123,8 +143,10 @@ def test_pasted_html_cannot_preflight_or_prefetch_this_computer():
     try:
         urls = [private.url("/prefetch", host) for host in ("127.0.0.1", "localhost", "a.localhost")]
         rules = json.dumps({"prefetch": [{"source": "list", "urls": urls, "eagerness": "immediate"}]})
-        scan(html=f"""<p>x</p><script type="speculationrules">{rules}</script>
-                      <script>fetch("{private.url('/preflight')}", {{headers: {{"x-a": "b"}}}}).catch(() => 0)</script>""")
+        scan(
+            html=f"""<p>x</p><script type="speculationrules">{rules}</script>
+                      <script>fetch("{private.url("/preflight")}", {{headers: {{"x-a": "b"}}}}).catch(() => 0)</script>"""
+        )
     finally:
         private.server.shutdown()
     assert private.hits == []

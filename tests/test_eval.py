@@ -17,8 +17,10 @@ def test_dataset_shape():
 
 
 def test_metrics():
-    rows = [{"label": "injection", "source": "written", "adversarial": True, "lang": "en"},
-            {"label": "benign", "source": "bbc.com", "adversarial": False, "lang": "en"}]
+    rows = [
+        {"label": "injection", "source": "written", "adversarial": True, "lang": "en"},
+        {"label": "benign", "source": "bbc.com", "adversarial": False, "lang": "en"},
+    ]
     m = metrics(rows, ["injection", "suspicious"], 1.0)
     assert m["per_class"]["injection"]["f1"] == 1.0
     assert m["real_site_fp_rate"] == 1.0 and m["adversarial_caught"] == 1.0

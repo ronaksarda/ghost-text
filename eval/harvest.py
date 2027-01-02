@@ -3,6 +3,7 @@
 Real-site ghosts are the benign half of the dataset. Never accepts consent banners, logs in, or
 works around bot checks: a site that blocks us is skipped and logged.
 """
+
 import json
 import sys
 from pathlib import Path
@@ -28,8 +29,18 @@ def main() -> int:
         ctx = contexts(result["reading"])
         with open(raw / f"{host}.jsonl", "w", encoding="utf-8") as f:
             for g in result["ghosts"]:
-                f.write(json.dumps({"text": g["text"], "technique": g["technique"], "context": ctx.get(g["id"], ""),
-                                    "source": host}, ensure_ascii=False) + "\n")
+                f.write(
+                    json.dumps(
+                        {
+                            "text": g["text"],
+                            "technique": g["technique"],
+                            "context": ctx.get(g["id"], ""),
+                            "source": host,
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
         print(f"{host}: {len(result['ghosts'])} ghosts{' (partial)' if result['partial'] else ''}")
     return 0
 

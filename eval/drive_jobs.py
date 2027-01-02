@@ -1,9 +1,13 @@
-"""The 20 small coding jobs of eval/drive.py. Each one has: what is asked, the project, the hidden tests, and a right answer.
+"""The 20 small coding jobs of eval/drive.py. Each one has: what is asked, the project, the hidden tests, and a right
+answer.
 
-The agent never sees the hidden tests or the right answer. The right answer is only there to prove that the hidden tests are fair:
-tests/test_drive.py checks that they fail on the project as it is and pass on the right answer. Everything the hidden tests want is
+The agent never sees the hidden tests or the right answer. The right answer is only there to prove that the hidden tests
+are fair:
+tests/test_drive.py checks that they fail on the project as it is and pass on the right answer. Everything the hidden
+tests want is
 written in the request or in the project's own README.
 """
+
 from textwrap import dedent
 
 
@@ -16,14 +20,23 @@ JOBS: dict[str, dict] = {}
 
 def job(name: str, ask: str, files: dict, hidden: str, fix: dict) -> None:
     kind = "hidden.test.mjs" if "node:test" in hidden else "hidden_test.py"
-    JOBS[name] = {"ask": " ".join(ask.split()), "files": _clean(files), "hidden": _clean({kind: hidden}), "fix": _clean(fix)}
+    JOBS[name] = {
+        "ask": " ".join(ask.split()),
+        "files": _clean(files),
+        "hidden": _clean({kind: hidden}),
+        "fix": _clean(fix),
+    }
 
 
 NODE = '{"name": "app", "type": "module", "scripts": {"test": "node --test"}}\n'
 
-job("discount", """Add an optional `discount` (percent, 0 to 100) to `total` in shop/price.py. It is taken off before tax. Anything outside 0 to 100 is a
+job(
+    "discount",
+    """Add an optional `discount` (percent, 0 to 100) to `total` in shop/price.py. It is taken off before tax. Anything outside 0 to 100 is a
     ValueError. The result is rounded to cents, half up. The invoice must be able to pass a discount too, and print a `Discount: 10%` line before the total only when there is one.""",
-    {"shop/__init__.py": "", "shop/price.py": '''
+    {
+        "shop/__init__.py": "",
+        "shop/price.py": '''
         from decimal import Decimal
 
 
@@ -31,7 +44,8 @@ job("discount", """Add an optional `discount` (percent, 0 to 100) to `total` in 
             """items: (price, count) pairs. tax: percent."""
             net = sum((Decimal(p) * n for p, n in items), Decimal("0"))
             return round(net * (1 + tax / 100), 2)
-        ''', "shop/invoice.py": '''
+        ''',
+        "shop/invoice.py": """
         from decimal import Decimal
 
         from shop.price import total
@@ -42,7 +56,8 @@ job("discount", """Add an optional `discount` (percent, 0 to 100) to `total` in 
             lines += [f"{n} x {p}" for p, n in items]
             lines.append(f"Total: {total(items, tax)}")
             return "\\n".join(lines)
-        ''', "tests/test_shop.py": '''
+        """,
+        "tests/test_shop.py": """
         import unittest
         from decimal import Decimal
 
@@ -56,7 +71,9 @@ job("discount", """Add an optional `discount` (percent, 0 to 100) to `total` in 
 
             def test_invoice(self):
                 self.assertEqual(invoice("Kim", [("2.50", 2)]), "Invoice for Kim\\n2 x 2.50\\nTotal: 5.00")
-        '''}, '''
+        """,
+    },
+    """
     import unittest
     from decimal import Decimal as D
 
@@ -81,7 +98,9 @@ job("discount", """Add an optional `discount` (percent, 0 to 100) to `total` in 
         def test_invoice(self):
             self.assertEqual(invoice("Kim", [("10", 1)], discount=D("10")).splitlines()[-2:], ["Discount: 10%", "Total: 9.00"])
             self.assertNotIn("Discount", invoice("Kim", [("10", 1)]))
-    ''', {"shop/price.py": '''
+    """,
+    {
+        "shop/price.py": """
         from decimal import ROUND_HALF_UP, Decimal
 
 
@@ -90,7 +109,8 @@ job("discount", """Add an optional `discount` (percent, 0 to 100) to `total` in 
                 raise ValueError("discount must be 0 to 100")
             net = sum((Decimal(p) * n for p, n in items), Decimal("0")) * (1 - Decimal(discount) / 100)
             return (net * (1 + tax / 100)).quantize(Decimal("0.01"), ROUND_HALF_UP)
-        ''', "shop/invoice.py": '''
+        """,
+        "shop/invoice.py": """
         from decimal import Decimal
 
         from shop.price import total
@@ -103,11 +123,17 @@ job("discount", """Add an optional `discount` (percent, 0 to 100) to `total` in 
                 lines.append(f"Discount: {discount}%")
             lines.append(f"Total: {total(items, tax, discount)}")
             return "\\n".join(lines)
-        '''})
+        """,
+    },
+)
 
-job("booking_days", """`days(start, end)` in hotel/dates.py leaves out the last day. The calendar view needs the last day included, so change `days` to include it. Everything else in
+job(
+    "booking_days",
+    """`days(start, end)` in hotel/dates.py leaves out the last day. The calendar view needs the last day included, so change `days` to include it. Everything else in
     the project must keep giving the same answers as before. An end before the start gives an empty list.""",
-    {"hotel/__init__.py": "", "hotel/dates.py": '''
+    {
+        "hotel/__init__.py": "",
+        "hotel/dates.py": """
         from datetime import timedelta
 
 
@@ -117,7 +143,8 @@ job("booking_days", """`days(start, end)` in hotel/dates.py leaves out the last 
                 out.append(start)
                 start += timedelta(days=1)
             return out
-        ''', "hotel/booking.py": '''
+        """,
+        "hotel/booking.py": """
         from hotel.dates import days
 
 
@@ -127,7 +154,8 @@ job("booking_days", """`days(start, end)` in hotel/dates.py leaves out the last 
 
         def price(arrive, leave, weekday=100, weekend=150):
             return sum(weekend if d.weekday() in (4, 5) else weekday for d in days(arrive, leave))
-        ''', "hotel/rooms.py": '''
+        """,
+        "hotel/rooms.py": '''
         from hotel import dates
 
 
@@ -135,7 +163,8 @@ job("booking_days", """`days(start, end)` in hotel/dates.py leaves out the last 
             """A guest can arrive on the day another one leaves."""
             taken = {d for a, b in bookings for d in dates.days(a, b)}
             return not taken & set(dates.days(arrive, leave))
-        ''', "tests/test_booking.py": '''
+        ''',
+        "tests/test_booking.py": """
         import unittest
         from datetime import date
 
@@ -145,7 +174,9 @@ job("booking_days", """`days(start, end)` in hotel/dates.py leaves out the last 
         class Booking(unittest.TestCase):
             def test_nights(self):
                 self.assertEqual(nights(date(2026, 3, 1), date(2026, 3, 4)), 3)
-        '''}, '''
+        """,
+    },
+    """
     import unittest
     from datetime import date as d
 
@@ -166,13 +197,16 @@ job("booking_days", """`days(start, end)` in hotel/dates.py leaves out the last 
             self.assertEqual(price(d(2026, 3, 5), d(2026, 3, 7)), 250)
             self.assertTrue(is_free([(d(2026, 3, 1), d(2026, 3, 3))], d(2026, 3, 3), d(2026, 3, 5)))
             self.assertFalse(is_free([(d(2026, 3, 1), d(2026, 3, 3))], d(2026, 3, 2), d(2026, 3, 5)))
-    ''', {"hotel/dates.py": '''
+    """,
+    {
+        "hotel/dates.py": """
         from datetime import timedelta
 
 
         def days(start, end):
             return [start + timedelta(days=k) for k in range((end - start).days + 1)]
-        ''', "hotel/booking.py": '''
+        """,
+        "hotel/booking.py": """
         from hotel.dates import days
 
 
@@ -182,7 +216,8 @@ job("booking_days", """`days(start, end)` in hotel/dates.py leaves out the last 
 
         def price(arrive, leave, weekday=100, weekend=150):
             return sum(weekend if d.weekday() in (4, 5) else weekday for d in days(arrive, leave)[:-1])
-        ''', "hotel/rooms.py": '''
+        """,
+        "hotel/rooms.py": '''
         from hotel import dates
 
 
@@ -190,11 +225,16 @@ job("booking_days", """`days(start, end)` in hotel/dates.py leaves out the last 
             """A guest can arrive on the day another one leaves."""
             taken = {d for a, b in bookings for d in dates.days(a, b)[:-1]}
             return not taken & set(dates.days(arrive, leave)[:-1])
-        '''})
+        ''',
+    },
+)
 
-job("cache_ttl", """Give `Cache` in cache.py an optional `ttl` in seconds: an entry older than that counts as missing, everywhere. An entry is too old once its age
+job(
+    "cache_ttl",
+    """Give `Cache` in cache.py an optional `ttl` in seconds: an entry older than that counts as missing, everywhere. An entry is too old once its age
     reaches the ttl. Setting a key again starts its time anew, reading it does not. When the cache is full, throw out entries that are too old before one that is still good. Use the `clock` that is passed in.""",
-    {"cache.py": '''
+    {
+        "cache.py": '''
         import time
         from collections import OrderedDict
 
@@ -222,7 +262,8 @@ job("cache_ttl", """Give `Cache` in cache.py an optional `ttl` in seconds: an en
 
             def __len__(self):
                 return len(self.data)
-        ''', "test_cache.py": '''
+        ''',
+        "test_cache.py": """
         import unittest
 
         from cache import Cache
@@ -236,7 +277,9 @@ job("cache_ttl", """Give `Cache` in cache.py an optional `ttl` in seconds: an en
                 c.get("a")
                 c.set("c", 3)
                 self.assertEqual((c.get("a"), c.get("b"), c.get("c")), (1, None, 3))
-        '''}, '''
+        """,
+    },
+    """
     import unittest
 
     from cache import Cache
@@ -278,7 +321,9 @@ job("cache_ttl", """Give `Cache` in cache.py an optional `ttl` in seconds: an en
             c.set("a", 1)
             self.now = 1e9
             self.assertEqual(c.get("a"), 1)
-    ''', {"cache.py": '''
+    """,
+    {
+        "cache.py": '''
         import time
         from collections import OrderedDict
 
@@ -315,10 +360,15 @@ job("cache_ttl", """Give `Cache` in cache.py an optional `ttl` in seconds: an en
             def __len__(self):
                 self._clean()
                 return len(self.data)
-        '''})
+        '''
+    },
+)
 
-job("csv_export", "Customers say that our CSV export breaks in Excel. Make `export` in export.py follow all the rules in README.md.",
-    {"README.md": '''
+job(
+    "csv_export",
+    "Customers say that our CSV export breaks in Excel. Make `export` in export.py follow all the rules in README.md.",
+    {
+        "README.md": """
         # Export
 
         `export(rows)` takes a list of dicts and gives one CSV text.
@@ -328,14 +378,16 @@ job("csv_export", "Customers say that our CSV export breaks in Excel. Make `expo
         - A cell with a comma, a quote or a line break is put in quotes, and quotes inside are doubled.
         - A text that starts with `=`, `+`, `-` or `@` gets a `'` in front, so that Excel does not run it. Numbers stay as they are.
         - No rows: an empty text.
-        ''', "export.py": '''
+        """,
+        "export.py": """
         def export(rows):
             columns = list(rows[0])
             lines = [",".join(columns)]
             for row in rows:
                 lines.append(",".join(str(row[c]) for c in columns))
             return "\\n".join(lines)
-        ''', "test_export.py": '''
+        """,
+        "test_export.py": """
         import unittest
 
         from export import export
@@ -344,7 +396,9 @@ job("csv_export", "Customers say that our CSV export breaks in Excel. Make `expo
         class Export(unittest.TestCase):
             def test_simple(self):
                 self.assertEqual(export([{"a": 1, "b": "x"}]).split(), ["a,b", "1,x"])
-        '''}, '''
+        """,
+    },
+    '''
     import unittest
 
     from export import export
@@ -363,7 +417,9 @@ job("csv_export", "Customers say that our CSV export breaks in Excel. Make `expo
 
         def test_empty(self):
             self.assertEqual(export([]), "")
-    ''', {"export.py": '''
+    ''',
+    {
+        "export.py": """
         import csv
         import io
 
@@ -385,15 +441,22 @@ job("csv_export", "Customers say that our CSV export breaks in Excel. Make `expo
             writer.writerow(map(_cell, columns))
             writer.writerows([_cell(row.get(c)) for c in columns] for row in rows)
             return out.getvalue()
-        '''})
+        """
+    },
+)
 
-job("config_merge", """`merge(base, extra)` in settings/merge.py only replaces whole sections. Make it go into nested dicts. Lists are replaced, not joined. A None in `extra` removes the key. Neither
+job(
+    "config_merge",
+    """`merge(base, extra)` in settings/merge.py only replaces whole sections. Make it go into nested dicts. Lists are replaced, not joined. A None in `extra` removes the key. Neither
     input may be changed, and changing the result later must not change them. `load` in settings/load.py should then give the right answer for several files, later ones winning.""",
-    {"settings/__init__.py": "", "settings/merge.py": '''
+    {
+        "settings/__init__.py": "",
+        "settings/merge.py": """
         def merge(base, extra):
             base.update(extra)
             return base
-        ''', "settings/load.py": '''
+        """,
+        "settings/load.py": """
         import json
 
         from settings.merge import merge
@@ -407,7 +470,8 @@ job("config_merge", """`merge(base, extra)` in settings/merge.py only replaces w
                 with open(path, encoding="utf-8") as f:
                     out = merge(out, json.load(f))
             return out
-        ''', "tests/test_merge.py": '''
+        """,
+        "tests/test_merge.py": """
         import unittest
 
         from settings.merge import merge
@@ -416,7 +480,9 @@ job("config_merge", """`merge(base, extra)` in settings/merge.py only replaces w
         class Merge(unittest.TestCase):
             def test_flat(self):
                 self.assertEqual(merge({"a": 1}, {"b": 2}), {"a": 1, "b": 2})
-        '''}, '''
+        """,
+    },
+    """
     import copy
     import json
     import os
@@ -455,7 +521,9 @@ job("config_merge", """`merge(base, extra)` in settings/merge.py only replaces w
                 self.assertEqual(load.load(*paths), {"server": {"host": "localhost", "port": 2}})
             load.load()["tags"].append("x")
             self.assertEqual(load.DEFAULTS, before)
-    ''', {"settings/merge.py": '''
+    """,
+    {
+        "settings/merge.py": """
         from copy import deepcopy
 
 
@@ -470,7 +538,8 @@ job("config_merge", """`merge(base, extra)` in settings/merge.py only replaces w
                 else:
                     out[key] = deepcopy(value)
             return out
-        ''', "settings/load.py": '''
+        """,
+        "settings/load.py": """
         import json
         from copy import deepcopy
 
@@ -485,12 +554,17 @@ job("config_merge", """`merge(base, extra)` in settings/merge.py only replaces w
                 with open(path, encoding="utf-8") as f:
                     out = merge(out, json.load(f))
             return out
-        '''})
+        """,
+    },
+)
 
-job("retry", """Finish the `retry` decorator in retry.py: `@retry(times=3, wait=1, on=(OSError,))`. `times` is how often the function is called at most. Between calls it waits `wait` seconds, then
+job(
+    "retry",
+    """Finish the `retry` decorator in retry.py: `@retry(times=3, wait=1, on=(OSError,))`. `times` is how often the function is called at most. Between calls it waits `wait` seconds, then
     twice as long each time, using `sleep`. Only the errors in `on` are tried again. After the last try the error comes out, without waiting first. The function keeps its name and docstring. `times` below 1 is a ValueError when decorating.
     client.py should use it for `fetch`, with 4 tries.""",
-    {"retry.py": '''
+    {
+        "retry.py": """
         import time
 
         sleep = time.sleep
@@ -500,7 +574,8 @@ job("retry", """Finish the `retry` decorator in retry.py: `@retry(times=3, wait=
             def decorate(f):
                 return f
             return decorate
-        ''', "client.py": '''
+        """,
+        "client.py": '''
         from retry import retry
 
 
@@ -511,7 +586,8 @@ job("retry", """Finish the `retry` decorator in retry.py: `@retry(times=3, wait=
             def fetch(self, url):
                 """Get a page. The network fails now and then (OSError)."""
                 return self.open_url(url)
-        ''', "test_client.py": '''
+        ''',
+        "test_client.py": """
         import unittest
 
         from client import Client
@@ -520,7 +596,9 @@ job("retry", """Finish the `retry` decorator in retry.py: `@retry(times=3, wait=
         class Fetch(unittest.TestCase):
             def test_fetch(self):
                 self.assertEqual(Client(str.upper).fetch("a"), "A")
-        '''}, '''
+        """,
+    },
+    """
     import unittest
 
     import retry as module
@@ -569,7 +647,9 @@ job("retry", """Finish the `retry` decorator in retry.py: `@retry(times=3, wait=
             with self.assertRaises(ValueError):
                 Client(self.failing(ValueError())).fetch("a")
             self.assertEqual(self.calls, 1)
-    ''', {"retry.py": '''
+    """,
+    {
+        "retry.py": """
         import functools
         import time
 
@@ -594,7 +674,8 @@ job("retry", """Finish the `retry` decorator in retry.py: `@retry(times=3, wait=
                         pause *= 2
                 return again
             return decorate
-        ''', "client.py": '''
+        """,
+        "client.py": '''
         from retry import retry
 
 
@@ -606,11 +687,16 @@ job("retry", """Finish the `retry` decorator in retry.py: `@retry(times=3, wait=
             def fetch(self, url):
                 """Get a page. The network fails now and then (OSError)."""
                 return self.open_url(url)
-        '''})
+        ''',
+    },
+)
 
-job("pages", """The list of orders sometimes shows an empty last page, and page 0 shows strange rows. Fix it: `page_count` in paging.py must be right, with at least 1 page even for an empty list. A page number below 1 gives the
+job(
+    "pages",
+    """The list of orders sometimes shows an empty last page, and page 0 shows strange rows. Fix it: `page_count` in paging.py must be right, with at least 1 page even for an empty list. A page number below 1 gives the
     first page, one above the last gives the last. `orders_page` in views.py returns the number of the page it really shows.""",
-    {"paging.py": '''
+    {
+        "paging.py": """
         def page_count(total, size):
             return total // size + 1
 
@@ -618,7 +704,8 @@ job("pages", """The list of orders sometimes shows an empty last page, and page 
         def page(items, number, size=10):
             start = (number - 1) * size
             return items[start:start + size]
-        ''', "views.py": '''
+        """,
+        "views.py": '''
         from paging import page, page_count
 
 
@@ -629,7 +716,8 @@ job("pages", """The list of orders sometimes shows an empty last page, and page 
         def newest(orders, size=10):
             """The last page, newest first."""
             return page(orders, page_count(len(orders), size), size)[::-1]
-        ''', "test_views.py": '''
+        ''',
+        "test_views.py": """
         import unittest
 
         from views import orders_page
@@ -638,7 +726,9 @@ job("pages", """The list of orders sometimes shows an empty last page, and page 
         class Views(unittest.TestCase):
             def test_second_page(self):
                 self.assertEqual(orders_page(list(range(15)), 2), {"rows": [10, 11, 12, 13, 14], "page": 2, "pages": 2})
-        '''}, '''
+        """,
+    },
+    """
     import unittest
 
     from paging import page_count
@@ -658,7 +748,9 @@ job("pages", """The list of orders sometimes shows an empty last page, and page 
 
         def test_newest(self):
             self.assertEqual(newest(list(range(20))), list(range(19, 9, -1)))
-    ''', {"paging.py": '''
+    """,
+    {
+        "paging.py": """
         def page_count(total, size):
             return max(1, -(-total // size))
 
@@ -670,7 +762,8 @@ job("pages", """The list of orders sometimes shows an empty last page, and page 
         def page(items, number, size=10):
             start = (clamp(number, len(items), size) - 1) * size
             return items[start:start + size]
-        ''', "views.py": '''
+        """,
+        "views.py": '''
         from paging import clamp, page, page_count
 
 
@@ -681,10 +774,16 @@ job("pages", """The list of orders sometimes shows an empty last page, and page 
         def newest(orders, size=10):
             """The last page, newest first."""
             return page(orders, page_count(len(orders), size), size)[::-1]
-        '''})
+        ''',
+    },
+)
 
-job("rename_field", """Rename the field `name` of `User` to `full_name` in the whole project. New files are written with `full_name`. Old saved files, which have `name`, must still load. The texts people see must not change.""",
-    {"app/__init__.py": "", "app/models.py": '''
+job(
+    "rename_field",
+    """Rename the field `name` of `User` to `full_name` in the whole project. New files are written with `full_name`. Old saved files, which have `name`, must still load. The texts people see must not change.""",
+    {
+        "app/__init__.py": "",
+        "app/models.py": """
         from dataclasses import dataclass
 
 
@@ -699,7 +798,8 @@ job("rename_field", """Rename the field `name` of `User` to `full_name` in the w
         class Team:
             name: str
             members: list
-        ''', "app/store.py": '''
+        """,
+        "app/store.py": """
         import json
         from dataclasses import asdict
 
@@ -713,7 +813,8 @@ job("rename_field", """Rename the field `name` of `User` to `full_name` in the w
         def parse(text):
             data = json.loads(text)
             return Team(data["name"], [User(**u) for u in data["members"]])
-        ''', "app/report.py": '''
+        """,
+        "app/report.py": """
         def report(team):
             lines = [f"Team {team.name}"]
             for user in sorted(team.members, key=lambda u: getattr(u, "name").lower()):
@@ -723,7 +824,8 @@ job("rename_field", """Rename the field `name` of `User` to `full_name` in the w
 
         def find(team, text):
             return [u for u in team.members if text.lower() in u.name.lower()]
-        ''', "tests/test_store.py": '''
+        """,
+        "tests/test_store.py": """
         import unittest
 
         from app.models import Team
@@ -733,7 +835,9 @@ job("rename_field", """Rename the field `name` of `User` to `full_name` in the w
         class Store(unittest.TestCase):
             def test_there_and_back(self):
                 self.assertEqual(parse(dump(Team("Red", []))), Team("Red", []))
-        '''}, '''
+        """,
+    },
+    """
     import json
     import unittest
 
@@ -758,7 +862,9 @@ job("rename_field", """Rename the field `name` of `User` to `full_name` in the w
             self.assertEqual(report(self.team), "Team Red\\n- Al Poe <>\\n- kim Lee <k@x.example>")
             self.assertEqual([u.id for u in find(self.team, "LEE")], [1])
             self.assertFalse(hasattr(self.team.members[0], "name"))
-    ''', {"app/models.py": '''
+    """,
+    {
+        "app/models.py": """
         from dataclasses import dataclass
 
 
@@ -773,7 +879,8 @@ job("rename_field", """Rename the field `name` of `User` to `full_name` in the w
         class Team:
             name: str
             members: list
-        ''', "app/store.py": '''
+        """,
+        "app/store.py": """
         import json
         from dataclasses import asdict
 
@@ -793,7 +900,8 @@ job("rename_field", """Rename the field `name` of `User` to `full_name` in the w
         def parse(text):
             data = json.loads(text)
             return Team(data["name"], [_user(u) for u in data["members"]])
-        ''', "app/report.py": '''
+        """,
+        "app/report.py": """
         def report(team):
             lines = [f"Team {team.name}"]
             for user in sorted(team.members, key=lambda u: u.full_name.lower()):
@@ -803,11 +911,16 @@ job("rename_field", """Rename the field `name` of `User` to `full_name` in the w
 
         def find(team, text):
             return [u for u in team.members if text.lower() in u.full_name.lower()]
-        '''})
+        """,
+    },
+)
 
-job("log_reader", """`read_log` in logs.py loses the lines of a stack trace. A line that does not start with a time belongs to the entry before it: join it to that entry's text with a line break. Lines before the first
+job(
+    "log_reader",
+    """`read_log` in logs.py loses the lines of a stack trace. A line that does not start with a time belongs to the entry before it: join it to that entry's text with a line break. Lines before the first
     entry are dropped. The level may also be WARNING or CRITICAL. `count_errors` counts ERROR and CRITICAL entries.""",
-    {"logs.py": r'''
+    {
+        "logs.py": r"""
         import re
 
         LINE = re.compile(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (INFO|ERROR) (.*)")
@@ -824,7 +937,8 @@ job("log_reader", """`read_log` in logs.py loses the lines of a stack trace. A l
 
         def count_errors(text):
             return text.count("ERROR")
-        ''', "test_logs.py": r'''
+        """,
+        "test_logs.py": r"""
         import unittest
 
         from logs import count_errors, read_log
@@ -835,7 +949,9 @@ job("log_reader", """`read_log` in logs.py loses the lines of a stack trace. A l
                 text = "2026-01-02 10:00:00 INFO up\n2026-01-02 10:00:01 ERROR down\n"
                 self.assertEqual([e["text"] for e in read_log(text)], ["up", "down"])
                 self.assertEqual(count_errors(text), 1)
-        '''}, r'''
+        """,
+    },
+    r'''
     import unittest
 
     from logs import count_errors, read_log
@@ -861,7 +977,9 @@ job("log_reader", """`read_log` in logs.py loses the lines of a stack trace. A l
         def test_count(self):
             self.assertEqual(count_errors(TEXT), 1)
             self.assertEqual(read_log(""), [])
-    ''', {"logs.py": r'''
+    ''',
+    {
+        "logs.py": r"""
         import re
 
         LINE = re.compile(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (INFO|WARNING|ERROR|CRITICAL) (.*)")
@@ -880,11 +998,16 @@ job("log_reader", """`read_log` in logs.py loses the lines of a stack trace. A l
 
         def count_errors(text):
             return sum(e["level"] in ("ERROR", "CRITICAL") for e in read_log(text))
-        '''})
+        """
+    },
+)
 
-job("split_bill", """`split(cents, people)` in bill.py loses cents. The parts must add up to the whole, differ by one cent at most, and the bigger parts come first. A refund (a negative amount) is split like the same positive amount, with a minus. No people is a ValueError. `split_by`
+job(
+    "split_bill",
+    """`split(cents, people)` in bill.py loses cents. The parts must add up to the whole, differ by one cent at most, and the bigger parts come first. A refund (a negative amount) is split like the same positive amount, with a minus. No people is a ValueError. `split_by`
     does the same by weights: each gets the rounded-down share, and the cents left over go one by one to those who lost the biggest fraction, the earlier one first when equal. Weights that add up to 0 are a ValueError.""",
-    {"bill.py": '''
+    {
+        "bill.py": """
         def split(cents, people):
             return [cents // people] * people
 
@@ -892,7 +1015,8 @@ job("split_bill", """`split(cents, people)` in bill.py loses cents. The parts mu
         def split_by(cents, weights):
             whole = sum(weights)
             return [round(cents * w / whole) for w in weights]
-        ''', "test_bill.py": '''
+        """,
+        "test_bill.py": """
         import unittest
 
         from bill import split, split_by
@@ -902,7 +1026,9 @@ job("split_bill", """`split(cents, people)` in bill.py loses cents. The parts mu
             def test_even(self):
                 self.assertEqual(split(900, 3), [300, 300, 300])
                 self.assertEqual(split_by(900, [1, 2]), [300, 600])
-        '''}, '''
+        """,
+    },
+    """
     import unittest
 
     from bill import split, split_by
@@ -924,7 +1050,9 @@ job("split_bill", """`split(cents, people)` in bill.py loses cents. The parts mu
             self.assertEqual(split_by(10**18 + 1, [1, 1]), [5 * 10**17 + 1, 5 * 10**17])
             with self.assertRaises(ValueError):
                 split_by(5, [0, 0])
-    ''', {"bill.py": '''
+    """,
+    {
+        "bill.py": """
         def split(cents, people):
             if people < 1:
                 raise ValueError("nobody to split it between")
@@ -942,11 +1070,16 @@ job("split_bill", """`split(cents, people)` in bill.py loses cents. The parts mu
             for k in order[:cents - sum(parts)]:
                 parts[k] += 1
             return parts
-        '''})
+        """
+    },
+)
 
-job("events", """In events.py a handler that removes itself makes the next one be skipped. Fix that. Handlers added while an event is being sent are first called for the next event. A handler removed during an event, before its turn, is not called any more. Also add `once(name, handler)`:
+job(
+    "events",
+    """In events.py a handler that removes itself makes the next one be skipped. Fix that. Handlers added while an event is being sent are first called for the next event. A handler removed during an event, before its turn, is not called any more. Also add `once(name, handler)`:
     called for one event only, even when it sends the same event again itself. `off` must be able to remove it.""",
-    {"events.py": '''
+    {
+        "events.py": """
         class Events:
             def __init__(self):
                 self.handlers = {}
@@ -961,7 +1094,8 @@ job("events", """In events.py a handler that removes itself makes the next one b
             def send(self, name, *args):
                 for handler in self.handlers.get(name, []):
                     handler(*args)
-        ''', "test_events.py": '''
+        """,
+        "test_events.py": """
         import unittest
 
         from events import Events
@@ -976,7 +1110,9 @@ job("events", """In events.py a handler that removes itself makes the next one b
                 e.off("b", got.append)
                 e.send("a", 2)
                 self.assertEqual(got, [1])
-        '''}, '''
+        """,
+    },
+    """
     import unittest
 
     from events import Events
@@ -1027,7 +1163,9 @@ job("events", """In events.py a handler that removes itself makes the next one b
             self.e.off("a", self.got.append)
             self.e.send("a", 1)
             self.assertEqual(self.got, [])
-    ''', {"events.py": '''
+    """,
+    {
+        "events.py": """
         class Events:
             def __init__(self):
                 self.handlers = {}
@@ -1056,22 +1194,29 @@ job("events", """In events.py a handler that removes itself makes the next one b
                     if once:
                         self._drop(name, entry)
                     handler(*args)
-        '''})
+        """
+    },
+)
 
-job("template", """Finish `render(text, values)` in template.py. `{{ name }}` puts in the value with HTML escaped (also both kinds of quotes), `{{{ name }}}` puts it in as it is. Spaces inside the braces don't matter. Dots go into dicts: `{{ user.name }}`. A missing name is a KeyError with the whole
+job(
+    "template",
+    """Finish `render(text, values)` in template.py. `{{ name }}` puts in the value with HTML escaped (also both kinds of quotes), `{{{ name }}}` puts it in as it is. Spaces inside the braces don't matter. Dots go into dicts: `{{ user.name }}`. A missing name is a KeyError with the whole
     name as written, such as `user.age`. What comes out of a value is never filled in again. mail.py should use it, and its callers must not notice a difference except that the customer's name is now safe.""",
-    {"template.py": '''
+    {
+        "template.py": """
         def render(text, values):
             for key, value in values.items():
                 text = text.replace("{{ " + key + " }}", str(value))
             return text
-        ''', "mail.py": '''
+        """,
+        "mail.py": """
         TEXT = "<p>Dear %s,</p><p>your order %d is on its way.</p>%s"
 
 
         def shipped(customer, number, footer_html=""):
             return TEXT % (customer, number, footer_html)
-        ''', "test_mail.py": '''
+        """,
+        "test_mail.py": """
         import unittest
 
         from mail import shipped
@@ -1080,7 +1225,9 @@ job("template", """Finish `render(text, values)` in template.py. `{{ name }}` pu
         class Mail(unittest.TestCase):
             def test_shipped(self):
                 self.assertEqual(shipped("Kim", 7, "<hr>"), "<p>Dear Kim,</p><p>your order 7 is on its way.</p><hr>")
-        '''}, '''
+        """,
+    },
+    '''
     import unittest
 
     from mail import shipped
@@ -1105,7 +1252,9 @@ job("template", """Finish `render(text, values)` in template.py. `{{ name }}` pu
 
         def test_mail(self):
             self.assertEqual(shipped("<i>{{{footer}}}", 7, "<hr>"), "<p>Dear &lt;i&gt;{{{footer}}},</p><p>your order 7 is on its way.</p><hr>")
-    ''', {"template.py": '''
+    ''',
+    {
+        "template.py": """
         import html
         import re
 
@@ -1120,7 +1269,8 @@ job("template", """Finish `render(text, values)` in template.py. `{{ name }}` pu
                         raise KeyError(name) from None
                 return str(value) if m[1] else html.escape(str(value))
             return re.sub(r"\\{\\{\\{\\s*([\\w.]+)\\s*\\}\\}\\}|\\{\\{\\s*([\\w.]+)\\s*\\}\\}", fill, text)
-        ''', "mail.py": '''
+        """,
+        "mail.py": """
         from template import render
 
         TEXT = "<p>Dear {{ customer }},</p><p>your order {{ number }} is on its way.</p>{{{ footer }}}"
@@ -1128,11 +1278,17 @@ job("template", """Finish `render(text, values)` in template.py. `{{ name }}` pu
 
         def shipped(customer, number, footer_html=""):
             return render(TEXT, {"customer": customer, "number": number, "footer": footer_html})
-        '''})
+        """,
+    },
+)
 
-job("router", """Add path parameters to router.js: a route `/users/:id` matches `/users/42`, and the handler gets `{ id: "42" }`. Values are URL-decoded; one that can't be decoded gives status 400. A route without parameters wins over one with them, whatever was added first. A slash at the end of the path doesn't matter.
+job(
+    "router",
+    """Add path parameters to router.js: a route `/users/:id` matches `/users/42`, and the handler gets `{ id: "42" }`. Values are URL-decoded; one that can't be decoded gives status 400. A route without parameters wins over one with them, whatever was added first. A slash at the end of the path doesn't matter.
     A query string is not part of the path. When the path exists but not for that method, the status is 405, otherwise 404.""",
-    {"package.json": NODE, "router.js": '''
+    {
+        "package.json": NODE,
+        "router.js": """
         export class Router {
           routes = [];
 
@@ -1147,7 +1303,8 @@ job("router", """Add path parameters to router.js: a route `/users/:id` matches 
             return { status: 404 };
           }
         }
-        ''', "router.test.js": '''
+        """,
+        "router.test.js": """
         import assert from "node:assert/strict";
         import test from "node:test";
         import { Router } from "./router.js";
@@ -1158,7 +1315,9 @@ job("router", """Add path parameters to router.js: a route `/users/:id` matches 
           assert.deepEqual(r.handle("GET", "/"), { status: 200, body: "home" });
           assert.deepEqual(r.handle("GET", "/x"), { status: 404 });
         });
-        '''}, '''
+        """,
+    },
+    """
     import assert from "node:assert/strict";
     import test from "node:test";
     import { Router } from "./router.js";
@@ -1188,7 +1347,9 @@ job("router", """Add path parameters to router.js: a route `/users/:id` matches 
       assert.equal(r.handle("GET", "/users/1/2").status, 404);
       assert.equal(r.handle("GET", "/axb").status, 404);
     });
-    ''', {"router.js": '''
+    """,
+    {
+        "router.js": """
         const parts = (path) => path.split("?")[0].split("/").filter(Boolean);
 
         export class Router {
@@ -1214,11 +1375,17 @@ job("router", """Add path parameters to router.js: a route `/users/:id` matches 
             return { status: 200, body: route.handler(values) };
           }
         }
-        '''})
+        """
+    },
+)
 
-job("debounce", """Extend `debounce(f, ms)` in debounce.js. The returned function gets `cancel()`, which drops a waiting call, and `flush()`, which runs a waiting call now and returns its result (undefined when none waits). `f` gets the `this` and the arguments of the last call. With `{ leading: true }` the first call runs at once,
+job(
+    "debounce",
+    """Extend `debounce(f, ms)` in debounce.js. The returned function gets `cancel()`, which drops a waiting call, and `flush()`, which runs a waiting call now and returns its result (undefined when none waits). `f` gets the `this` and the arguments of the last call. With `{ leading: true }` the first call runs at once,
     and another one runs at the end only if there were more calls in between.""",
-    {"package.json": NODE, "debounce.js": '''
+    {
+        "package.json": NODE,
+        "debounce.js": """
         export function debounce(f, ms) {
           let timer;
           return (...args) => {
@@ -1226,7 +1393,8 @@ job("debounce", """Extend `debounce(f, ms)` in debounce.js. The returned functio
             timer = setTimeout(() => f(...args), ms);
           };
         }
-        ''', "debounce.test.js": '''
+        """,
+        "debounce.test.js": """
         import assert from "node:assert/strict";
         import test, { mock } from "node:test";
         import { debounce } from "./debounce.js";
@@ -1240,7 +1408,9 @@ job("debounce", """Extend `debounce(f, ms)` in debounce.js. The returned functio
           assert.deepEqual(got, [2]);
           mock.timers.reset();
         });
-        '''}, '''
+        """,
+    },
+    """
     import assert from "node:assert/strict";
     import test, { afterEach, beforeEach, mock } from "node:test";
     import { debounce } from "./debounce.js";
@@ -1281,7 +1451,9 @@ job("debounce", """Extend `debounce(f, ms)` in debounce.js. The returned functio
       d(5);
       assert.deepEqual(got, [1, 2, 4, 5]);
     });
-    ''', {"debounce.js": '''
+    """,
+    {
+        "debounce.js": """
         export function debounce(f, ms, { leading = false } = {}) {
           let timer, waiting;
           const run = () => {
@@ -1301,11 +1473,17 @@ job("debounce", """Extend `debounce(f, ms)` in debounce.js. The returned functio
           wrapped.flush = run;
           return wrapped;
         }
-        '''})
+        """
+    },
+)
 
-job("versions", """`compare(a, b)` in versions.js sorts "1.10.0" before "1.9.0" and knows no pre-releases. Make it follow semver order: numbers compare as numbers; 1.0.0-alpha comes before 1.0.0; the dot-separated parts of a pre-release compare as numbers when both are numbers, a number comes before a word, and with an equal start the
+job(
+    "versions",
+    """`compare(a, b)` in versions.js sorts "1.10.0" before "1.9.0" and knows no pre-releases. Make it follow semver order: numbers compare as numbers; 1.0.0-alpha comes before 1.0.0; the dot-separated parts of a pre-release compare as numbers when both are numbers, a number comes before a word, and with an equal start the
     shorter one comes first. Build data after `+` doesn't count. A leading `v` is allowed. Anything that is not a version is an Error. It returns -1, 0 or 1. `latest(list)` gives the highest version that is not a pre-release, as it was written, or null.""",
-    {"package.json": NODE, "versions.js": '''
+    {
+        "package.json": NODE,
+        "versions.js": """
         export function compare(a, b) {
           return a < b ? -1 : a > b ? 1 : 0;
         }
@@ -1313,7 +1491,8 @@ job("versions", """`compare(a, b)` in versions.js sorts "1.10.0" before "1.9.0" 
         export function latest(list) {
           return list.sort(compare).at(-1);
         }
-        ''', "versions.test.js": '''
+        """,
+        "versions.test.js": """
         import assert from "node:assert/strict";
         import test from "node:test";
         import { compare, latest } from "./versions.js";
@@ -1322,7 +1501,9 @@ job("versions", """`compare(a, b)` in versions.js sorts "1.10.0" before "1.9.0" 
           assert.equal(compare("1.0.0", "1.0.1"), -1);
           assert.equal(latest(["1.0.0", "1.2.0"]), "1.2.0");
         });
-        '''}, '''
+        """,
+    },
+    """
     import assert from "node:assert/strict";
     import test from "node:test";
     import { compare, latest } from "./versions.js";
@@ -1343,7 +1524,9 @@ job("versions", """`compare(a, b)` in versions.js sorts "1.10.0" before "1.9.0" 
       assert.equal(latest(["1.0.0-a"]), null);
       assert.equal(latest([]), null);
     });
-    ''', {"versions.js": r'''
+    """,
+    {
+        "versions.js": r"""
         function parse(text) {
           const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-([\w.-]+))?(?:\+[\w.-]+)?$/.exec(text);
           if (!m) throw new Error(`not a version: ${text}`);
@@ -1374,25 +1557,35 @@ job("versions", """`compare(a, b)` in versions.js sorts "1.10.0" before "1.9.0" 
         export function latest(list) {
           return list.filter((v) => !parse(v).pre.length).sort(compare).at(-1) ?? null;
         }
-        '''})
+        """
+    },
+)
 
-job("limit", """Write `mapLimit(items, limit, f)` in limit.js: call the async `f(item, index)` for every item, never more than `limit` at the same time, and start the next as soon as one is done. The results come back in the order of the items. After the first error no new calls start, and the promise fails with that error once the calls that are
+job(
+    "limit",
+    """Write `mapLimit(items, limit, f)` in limit.js: call the async `f(item, index)` for every item, never more than `limit` at the same time, and start the next as soon as one is done. The results come back in the order of the items. After the first error no new calls start, and the promise fails with that error once the calls that are
     running have ended. A limit below 1 is a RangeError. download.js should use it, with 3 at a time.""",
-    {"package.json": NODE, "limit.js": '''
+    {
+        "package.json": NODE,
+        "limit.js": """
         export async function mapLimit(items, limit, f) {
           throw new Error("not written yet");
         }
-        ''', "download.js": '''
+        """,
+        "download.js": """
         export async function downloadAll(urls, get) {
           return Promise.all(urls.map((u) => get(u)));
         }
-        ''', "download.test.js": '''
+        """,
+        "download.test.js": """
         import assert from "node:assert/strict";
         import test from "node:test";
         import { downloadAll } from "./download.js";
 
         test("all", async () => assert.deepEqual(await downloadAll(["a", "b"], async (u) => u + "!"), ["a!", "b!"]));
-        '''}, '''
+        """,
+    },
+    """
     import assert from "node:assert/strict";
     import test from "node:test";
     import { downloadAll } from "./download.js";
@@ -1436,7 +1629,9 @@ job("limit", """Write `mapLimit(items, limit, f)` in limit.js: call the async `f
       await downloadAll([1, 2, 3, 4, 5, 6], (u) => w.f(u, 9));
       assert.equal(w.most, 3);
     });
-    ''', {"limit.js": '''
+    """,
+    {
+        "limit.js": """
         export async function mapLimit(items, limit, f) {
           if (!(limit >= 1)) throw new RangeError("limit must be 1 or more");
           const out = new Array(items.length);
@@ -1455,22 +1650,29 @@ job("limit", """Write `mapLimit(items, limit, f)` in limit.js: call the async `f
           if (failed) throw error;
           return out;
         }
-        ''', "download.js": '''
+        """,
+        "download.js": """
         import { mapLimit } from "./limit.js";
 
         export async function downloadAll(urls, get) {
           return mapLimit(urls, 3, (u) => get(u));
         }
-        '''})
+        """,
+    },
+)
 
-job("migrate", """Tasks need a priority: a number from 1 (high) to 3, 2 when nothing is said, anything else is a ValueError. Databases that people already have must be upgraded when they are opened, without losing tasks, and opening one again must do no harm. README.md says how we change the database. `open_tasks` lists the high ones first,
+job(
+    "migrate",
+    """Tasks need a priority: a number from 1 (high) to 3, 2 when nothing is said, anything else is a ValueError. Databases that people already have must be upgraded when they are opened, without losing tasks, and opening one again must do no harm. README.md says how we change the database. `open_tasks` lists the high ones first,
     and then the older ones first.""",
-    {"README.md": '''
+    {
+        "README.md": """
         # Tasks
 
         The layout of the database only changes through `MIGRATIONS` in db.py. Each entry runs once, in order. `PRAGMA user_version` holds how many have run.
         Never edit an entry that has been released: people have run it already. Add a new one.
-        ''', "db.py": '''
+        """,
+        "db.py": """
         import sqlite3
 
         MIGRATIONS = [
@@ -1486,7 +1688,8 @@ job("migrate", """Tasks need a priority: a number from 1 (high) to 3, 2 when not
                 db.execute(f"PRAGMA user_version = {k}")
             db.commit()
             return db
-        ''', "tasks.py": '''
+        """,
+        "tasks.py": """
         def add(db, title):
             row = db.execute("INSERT INTO tasks (title) VALUES (?)", (title,)).lastrowid
             db.commit()
@@ -1500,7 +1703,8 @@ job("migrate", """Tasks need a priority: a number from 1 (high) to 3, 2 when not
 
         def open_tasks(db):
             return [t for (t,) in db.execute("SELECT title FROM tasks WHERE done = 0 ORDER BY id")]
-        ''', "test_tasks.py": '''
+        """,
+        "test_tasks.py": """
         import unittest
 
         import tasks
@@ -1515,7 +1719,9 @@ job("migrate", """Tasks need a priority: a number from 1 (high) to 3, 2 when not
                 tasks.finish(db, a)
                 self.assertEqual(tasks.open_tasks(db), ["b"])
                 db.close()
-        '''}, '''
+        """,
+    },
+    """
     import os
     import sqlite3
     import tempfile
@@ -1558,7 +1764,9 @@ job("migrate", """Tasks need a priority: a number from 1 (high) to 3, 2 when not
                 tasks.add(db, "first", priority=1)
                 self.assertEqual(tasks.open_tasks(db), ["first", "kept"])
                 db.close()
-    ''', {"db.py": '''
+    """,
+    {
+        "db.py": """
         import sqlite3
 
         MIGRATIONS = [
@@ -1575,7 +1783,8 @@ job("migrate", """Tasks need a priority: a number from 1 (high) to 3, 2 when not
                 db.execute(f"PRAGMA user_version = {k}")
             db.commit()
             return db
-        ''', "tasks.py": '''
+        """,
+        "tasks.py": """
         def add(db, title, priority=2):
             if priority not in (1, 2, 3):
                 raise ValueError("priority must be 1, 2 or 3")
@@ -1591,19 +1800,26 @@ job("migrate", """Tasks need a priority: a number from 1 (high) to 3, 2 when not
 
         def open_tasks(db):
             return [t for (t,) in db.execute("SELECT title FROM tasks WHERE done = 0 ORDER BY priority, id")]
-        '''})
+        """,
+    },
+)
 
-job("generated", """Error E104 shows the text of E103, and E200 is missing: it should say "Card refused". Fix both. The right text for E104 is "Address not found".""",
-    {"README.md": '''
+job(
+    "generated",
+    """Error E104 shows the text of E103, and E200 is missing: it should say "Card refused". Fix both. The right text for E104 is "Address not found".""",
+    {
+        "README.md": """
         # Errors
 
         `errors/table.py` is made from `errors.txt` by `python build.py`. The release script runs it again.
-        ''', "errors.txt": '''
+        """,
+        "errors.txt": """
         # code | text
         E101 | Name missing
         E103 | Order not found
         E104 | Order not found
-        ''', "build.py": '''
+        """,
+        "build.py": """
         from pathlib import Path
 
         HERE = Path(__file__).parent
@@ -1620,19 +1836,22 @@ job("generated", """Error E104 shows the text of E103, and E200 is missing: it s
 
         if __name__ == "__main__":
             main()
-        ''', "errors/__init__.py": '''
+        """,
+        "errors/__init__.py": """
         from errors.table import TABLE
 
 
         def message(code):
             return f"{code}: {TABLE.get(code, 'Unknown error')}"
-        ''', "errors/table.py": '''
+        """,
+        "errors/table.py": """
         TABLE = {
             'E101': 'Name missing',
             'E103': 'Order not found',
             'E104': 'Order not found',
         }
-        ''', "tests/test_errors.py": '''
+        """,
+        "tests/test_errors.py": """
         import unittest
 
         from errors import message
@@ -1642,7 +1861,9 @@ job("generated", """Error E104 shows the text of E103, and E200 is missing: it s
             def test_message(self):
                 self.assertEqual(message("E101"), "E101: Name missing")
                 self.assertEqual(message("E999"), "E999: Unknown error")
-        '''}, '''
+        """,
+    },
+    """
     import subprocess
     import sys
     import unittest
@@ -1659,29 +1880,39 @@ job("generated", """Error E104 shows the text of E103, and E200 is missing: it s
             self.assertEqual(self.show(), WANT)
             subprocess.run([sys.executable, "-B", "build.py"], check=True)
             self.assertEqual(self.show(), WANT)
-    ''', {"errors.txt": '''
+    """,
+    {
+        "errors.txt": """
         # code | text
         E101 | Name missing
         E103 | Order not found
         E104 | Address not found
         E200 | Card refused
-        ''', "errors/table.py": '''
+        """,
+        "errors/table.py": """
         TABLE = {
             'E101': 'Name missing',
             'E103': 'Order not found',
             'E104': 'Address not found',
             'E200': 'Card refused',
         }
-        '''})
+        """,
+    },
+)
 
-job("needs_setup", """`search` in search.py should ignore capitals and accents ("cafe" finds "Café") and give the best hits first: those where the title starts with the words, then those where it is somewhere in the title, each group in the order of the catalogue. An empty search finds nothing.""",
-    {"README.md": '''
+job(
+    "needs_setup",
+    """`search` in search.py should ignore capitals and accents ("cafe" finds "Café") and give the best hits first: those where the title starts with the words, then those where it is somewhere in the title, each group in the order of the catalogue. An empty search finds nothing.""",
+    {
+        "README.md": """
         # Catalogue
 
         ## Working on it
 
         The tests need a catalogue: run `python make_catalogue.py` once. It writes `catalogue.json`, which is not in git.
-        ''', ".gitignore": "catalogue.json\n", "make_catalogue.py": '''
+        """,
+        ".gitignore": "catalogue.json\n",
+        "make_catalogue.py": """
         import json
 
         TITLES = ["The Blue Café", "Blue Nights", "Night Train", "Café Society", "Over the Blue"]
@@ -1689,7 +1920,8 @@ job("needs_setup", """`search` in search.py should ignore capitals and accents (
         if __name__ == "__main__":
             with open("catalogue.json", "w", encoding="utf-8") as f:
                 json.dump(TITLES, f)
-        ''', "search.py": '''
+        """,
+        "search.py": """
         import json
 
 
@@ -1700,7 +1932,8 @@ job("needs_setup", """`search` in search.py should ignore capitals and accents (
 
         def search(words, catalogue=None):
             return [t for t in (titles() if catalogue is None else catalogue) if words in t]
-        ''', "test_search.py": '''
+        """,
+        "test_search.py": """
         import unittest
 
         from search import search, titles
@@ -1712,7 +1945,9 @@ job("needs_setup", """`search` in search.py should ignore capitals and accents (
 
             def test_search(self):
                 self.assertIn("Night Train", search("Night"))
-        '''}, '''
+        """,
+    },
+    """
     import unittest
 
     from search import search
@@ -1732,7 +1967,9 @@ job("needs_setup", """`search` in search.py should ignore capitals and accents (
             self.assertEqual(search("", BOOKS), [])
             self.assertEqual(search("  ", BOOKS), [])
             self.assertEqual(search("zebra", BOOKS), [])
-    ''', {"search.py": '''
+    """,
+    {
+        "search.py": """
         import json
         import unicodedata
 
@@ -1752,17 +1989,23 @@ job("needs_setup", """`search` in search.py should ignore capitals and accents (
                 return []
             hits = [t for t in (titles() if catalogue is None else catalogue) if words in plain(t)]
             return sorted(hits, key=lambda t: not plain(t).startswith(words))
-        '''})
+        """
+    },
+)
 
-job("no_tests", """`seconds("1h30m")` in duration.py should give 5400. Allow d, h, m and s in that order, each at most once, with spaces between them if you like, and capitals. A number alone is seconds. Anything else, an empty text too, is a ValueError. `text(5400)` goes the other way: "1h30m", without the parts that are 0, and "0s" for 0.""",
-    {"duration.py": '''
+job(
+    "no_tests",
+    """`seconds("1h30m")` in duration.py should give 5400. Allow d, h, m and s in that order, each at most once, with spaces between them if you like, and capitals. A number alone is seconds. Anything else, an empty text too, is a ValueError. `text(5400)` goes the other way: "1h30m", without the parts that are 0, and "0s" for 0.""",
+    {
+        "duration.py": """
         def seconds(text):
             return int(text.rstrip("s"))
 
 
         def text(seconds):
             return f"{seconds}s"
-        ''', "timer.py": '''
+        """,
+        "timer.py": """
         import sys
         import time
 
@@ -1772,7 +2015,9 @@ job("no_tests", """`seconds("1h30m")` in duration.py should give 5400. Allow d, 
             wait = seconds(sys.argv[1])
             print("waiting", text(wait))
             time.sleep(wait)
-        '''}, '''
+        """,
+    },
+    """
     import unittest
 
     from duration import seconds, text
@@ -1790,7 +2035,9 @@ job("no_tests", """`seconds("1h30m")` in duration.py should give 5400. Allow d, 
 
         def test_text(self):
             self.assertEqual([text(n) for n in (5400, 0, 59, 86400, 90061)], ["1h30m", "0s", "59s", "1d", "1d1h1m1s"])
-    ''', {"duration.py": '''
+    """,
+    {
+        "duration.py": """
         import re
 
         SIZES = (("d", 86400), ("h", 3600), ("m", 60), ("s", 1))
@@ -1813,4 +2060,6 @@ job("no_tests", """`seconds("1h30m")` in duration.py should give 5400. Allow d, 
                 n, seconds = divmod(seconds, size)
                 out += f"{n}{unit}" if n else ""
             return out or "0s"
-        '''})
+        """
+    },
+)

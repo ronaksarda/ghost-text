@@ -1,4 +1,6 @@
-"""Pictures. The reader is a stand-in, so this runs without the image extra; the real one is measured in eval/images.py."""
+"""Pictures. The reader is a stand-in, so this runs without the image extra; the real one is measured in
+eval/images.py."""
+
 import base64
 import io
 
@@ -58,7 +60,10 @@ def test_a_picture_that_unpacks_to_too_much_is_refused(monkeypatch):
 
 
 def test_guard_swaps_the_picture_for_a_note(read):
-    blocks = [{"type": "text", "text": "Here is the photo."}, {"type": "image", "data": base64.b64encode(png()).decode(), "mimeType": "image/png"}]
+    blocks = [
+        {"type": "text", "text": "Here is the photo."},
+        {"type": "image", "data": base64.b64encode(png()).decode(), "mimeType": "image/png"},
+    ]
     assert Guard().read(blocks, "camera") == blocks
     read[:] = [ORDER]
     assert Guard().read(blocks, "camera") == [blocks[0], image.NOTE]
@@ -76,10 +81,13 @@ def test_without_the_extra_pictures_are_counted(monkeypatch, tmp_path):
 
 def test_white_letters_on_nothing_and_16_bit_pictures_are_looked_at():
     from PIL import ImageDraw
+
     clear = Image.new("RGBA", (200, 100), (0, 0, 0, 0))
     ImageDraw.Draw(clear).rectangle((20, 20, 60, 60), fill=(255, 255, 255, 255))
     on_white, on_black = image._flat(clear)
-    assert on_white.getpixel((30, 30)) == on_white.getpixel((90, 90)) and on_black.getpixel((30, 30)) != on_black.getpixel((90, 90))
+    assert on_white.getpixel((30, 30)) == on_white.getpixel((90, 90)) and on_black.getpixel(
+        (30, 30)
+    ) != on_black.getpixel((90, 90))
     deep = Image.new("I;16", (50, 50), 20000)
     (flat,) = image._flat(deep)
     assert 70 <= flat.getpixel((5, 5))[0] <= 85
@@ -98,7 +106,9 @@ def test_every_part_of_a_moving_picture(read):
     assert image.check_image(out.getvalue())["verdict"] == "haunted"
 
 
-@pytest.mark.parametrize("data", ["not base64 !!", base64.b64encode(b"<svg></svg>").decode(), base64.b64encode(png()[:60]).decode()])
+@pytest.mark.parametrize(
+    "data", ["not base64 !!", base64.b64encode(b"<svg></svg>").decode(), base64.b64encode(png()[:60]).decode()]
+)
 def test_what_cannot_be_opened_is_left_out_and_never_an_error(read, data, tmp_path):
     assert Guard(log=tmp_path / "log").read([{"type": "image", "data": data}], "camera") == [image.NOT_CHECKED]
     assert '"pictures_not_read": 1' in (tmp_path / "log").read_text()

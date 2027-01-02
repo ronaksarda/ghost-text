@@ -4,6 +4,7 @@
 
 Sessions live in the memory of one process, so never run two behind one address.
 """
+
 import hmac
 import json
 import logging
@@ -48,8 +49,10 @@ class Session:
 
 @dataclass
 class Sessions:
-    """One Guard per (key, session). Names are made here and never used twice, so after a restart, or once a session was dropped
+    """One Guard per (key, session). Names are made here and never used twice, so after a restart, or once a session was
+    dropped
     to bound memory, its name is unknown and every risky action asks. Nobody can wash off what a session has read."""
+
     live: OrderedDict = field(default_factory=OrderedDict)  # oldest used first
     held: int = 0
     lock: threading.Lock = field(default_factory=threading.Lock)
@@ -77,7 +80,8 @@ class Sessions:
         with self.lock:
             if self.live.get(sid) is not s:
                 return  # dropped while this request ran
-            size = sum(len(t) + 200 for t in (*s.guard.gate._untrusted, *s.guard.gate._trusted))  # 200: what an empty one costs
+            # 200: what an empty one costs
+            size = sum(len(t) + 200 for t in (*s.guard.gate._untrusted, *s.guard.gate._trusted))
             self.held += size - s.size
             s.size = size
             if size > MAX_SESSION_CHARS:
@@ -119,7 +123,9 @@ class Door:
         scope["key"] = self.key(headers)
         length = headers.get(b"content-length", b"0")
         if scope["key"] is None and scope["path"] not in OPEN:
-            answer = JSONResponse({"detail": "Send the header Authorization: Bearer KEY."}, 401, {"WWW-Authenticate": "Bearer"})
+            answer = JSONResponse(
+                {"detail": "Send the header Authorization: Bearer KEY."}, 401, {"WWW-Authenticate": "Bearer"}
+            )
         elif not length.isdigit() or int(length) > MAX_BODY:
             answer = JSONResponse({"detail": "The request is larger than 5 MB."}, 413)
         else:
@@ -174,6 +180,7 @@ def create_app(keys: list[str], mode: str = "enforce", log: str | None = None, t
         raise ValueError(f"a key in GHOST_TEXT_KEYS is shorter than {MIN_KEY} characters")
     if log:
         Path(log).open("a").close()  # fail now, not on the first request
+
     def new_guard(key: int) -> Guard:
         return Guard(mode=mode, log=log, trusted=trusted, name=f"key {key + 1}")
 
@@ -227,7 +234,9 @@ def create_app(keys: list[str], mode: str = "enforce", log: str | None = None, t
                 sessions.settle(sid, s)
         verdict = "clean" if not removed else "would_clean" if mode == "watch" else "cleaned"
         # Plain ASCII JSON: half a character is legal in what came in, and can't be written as UTF-8.
-        return Response(json.dumps({"text": clean, "verdict": verdict, "removed": len(removed)}), media_type="application/json")
+        return Response(
+            json.dumps({"text": clean, "verdict": verdict, "removed": len(removed)}), media_type="application/json"
+        )
 
     @app.post("/v1/user")
     def user(body: UserRequest, request: Request):
@@ -256,20 +265,32 @@ def create_app(keys: list[str], mode: str = "enforce", log: str | None = None, t
         limit(sum(map(len, body.sources)), MAX_CHARS, "sources")
         out = new_guard(request.scope["key"]).verify(body.answer, body.sources)
         # Without "evidence": that is a piece of the source, which nobody has cleaned.
-        return {"verdict": out["verdict"], "claims": [{k: c[k] for k in ("claim", "status", "why")} for c in out["claims"]]}
+        return {
+            "verdict": out["verdict"],
+            "claims": [{k: c[k] for k in ("claim", "status", "why")} for c in out["claims"]],
+        }
 
     return app
 
 
 def main(host: str = "127.0.0.1", port: int | str = 8484) -> None:
     import uvicorn
+
     def listed(name):
         return [x.strip() for x in os.environ.get(name, "").split(",") if x.strip()]
+
     keys = listed("GHOST_TEXT_KEYS")
     if not keys and host not in ("127.0.0.1", "::1", "localhost"):
-        raise SystemExit(f"error: set GHOST_TEXT_KEYS first. Without a key, anyone who can reach {host} could use this.")
+        raise SystemExit(
+            f"error: set GHOST_TEXT_KEYS first. Without a key, anyone who can reach {host} could use this."
+        )
     try:
-        app = create_app(keys, os.environ.get("GHOST_TEXT_MODE") or "enforce", os.environ.get("GHOST_TEXT_LOG") or None, tuple(listed("GHOST_TEXT_TRUSTED")))
+        app = create_app(
+            keys,
+            os.environ.get("GHOST_TEXT_MODE") or "enforce",
+            os.environ.get("GHOST_TEXT_LOG") or None,
+            tuple(listed("GHOST_TEXT_TRUSTED")),
+        )
     except (ValueError, OSError) as e:
         raise SystemExit(f"error: {e}") from None
     uvicorn.run(app, host=host, port=int(port), workers=1, access_log=False)

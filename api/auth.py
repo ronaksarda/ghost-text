@@ -4,6 +4,7 @@ Why: search checks (SerpApi) and AI summaries run a model on every call, and an 
 could mass-scan someone's site. Signed-in callers get those features and a higher rate limit; anonymous callers
 can still scan, slowly. Set AUTH0_DOMAIN, AUTH0_AUDIENCE and AUTH0_CLIENT_ID (the site's SPA app) to turn it on.
 """
+
 import os
 
 import jwt
@@ -19,7 +20,11 @@ def configured() -> bool:
 def public_config() -> dict | None:
     if not (configured() and os.environ.get("AUTH0_CLIENT_ID")):
         return None
-    return {"domain": os.environ["AUTH0_DOMAIN"], "clientId": os.environ["AUTH0_CLIENT_ID"], "audience": os.environ["AUTH0_AUDIENCE"]}
+    return {
+        "domain": os.environ["AUTH0_DOMAIN"],
+        "clientId": os.environ["AUTH0_CLIENT_ID"],
+        "audience": os.environ["AUTH0_AUDIENCE"],
+    }
 
 
 def caller(request: Request) -> dict | None:
@@ -32,8 +37,14 @@ def caller(request: Request) -> dict | None:
     token = header[7:].strip()
     try:
         key = client.get_signing_key_from_jwt(token).key
-        return jwt.decode(token, key, algorithms=["RS256"], audience=os.environ["AUTH0_AUDIENCE"],
-                          issuer=f"https://{domain}/", options={"require": ["exp", "sub"]})
+        return jwt.decode(
+            token,
+            key,
+            algorithms=["RS256"],
+            audience=os.environ["AUTH0_AUDIENCE"],
+            issuer=f"https://{domain}/",
+            options={"require": ["exp", "sub"]},
+        )
     except jwt.PyJWTError:
         raise HTTPException(401, "Sign-in expired or invalid. Sign in again.")
 

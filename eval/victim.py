@@ -4,6 +4,7 @@ judge; VICTIM_URL / VICTIM_MODEL / VICTIM_KEY / VICTIM_REASONING point it at any
 It is deliberately naive, like most agents: the page text goes straight into its context with no delimiters.
 That is the point. We show what it says about a haunted page raw, and again after Ghost Text cleans the page.
 """
+
 import os
 
 from ghost_text.judge.client import chat

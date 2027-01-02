@@ -1,4 +1,5 @@
-"""One object between an agent and the outside world: what strangers write is cleaned, risky calls wait for a person, and
+"""One object between an agent and the outside world: what strangers write is cleaned, risky calls wait for a person,
+and
 everything is written down.
 
     guard = Guard(approve=ask_a_person, log="ghost.jsonl")
@@ -9,6 +10,7 @@ everything is written down.
 mode="watch" changes nothing and stops nothing. It only writes down what it would have done, so it can run beside a live
 product first. `ghost-text report ghost.jsonl` adds it up.
 """
+
 import functools
 import inspect
 import json
@@ -39,11 +41,20 @@ def place(source: str) -> str:
 
 
 class Guard:
-    def __init__(self, approve: Callable[[Decision], bool] | None = None, mode: str = "enforce", log: str | Path | None = None,
-                 trusted: Iterable[str] = (), name: str = "", drop_hidden: bool = False):
-        """approve: shows a person the Decision and returns True or False; None means nobody is there, so risky calls stop.
+    def __init__(
+        self,
+        approve: Callable[[Decision], bool] | None = None,
+        mode: str = "enforce",
+        log: str | Path | None = None,
+        trusted: Iterable[str] = (),
+        name: str = "",
+        drop_hidden: bool = False,
+    ):
+        """approve: shows a person the Decision and returns True or False; None means nobody is there, so risky calls
+        stop.
         trusted: hosts or names whose text is passed on as it is. name: goes into every log line, to tell agents apart.
-        drop_hidden: from raw HTML, also leave out everything a person can't see, harmless or not. Polite orders are mostly hidden
+        drop_hidden: from raw HTML, also leave out everything a person can't see, harmless or not. Polite orders are
+        mostly hidden
         that way, and no filter knows them all. What a page shows only after a click goes too."""
         if mode not in ("enforce", "watch"):
             raise ValueError("mode is 'enforce' or 'watch'")
@@ -67,18 +78,27 @@ class Guard:
         return self.inspect(value, source)[0]
 
     def inspect(self, value, source: str) -> tuple[object, list[str]]:
-        """read(), and the texts that were taken out. Those are for a person or a log of your own, never for the agent."""
+        """read(), and the texts that were taken out. Those are for a person or a log of your own, never for the
+        agent."""
         if value is None or self._is_trusted(source):
             return value, []
-        self.gate.read(value, place(source))  # first, and as it came: an address in a part taken out is still a stranger's address
+        # first, and as it came: an address in a part taken out is still a stranger's address
+        self.gate.read(value, place(source))
         if (odd := results.closed(value)) is not None:
             self._write("unreadable", source=place(source), type=type(odd).__name__)
             if self.mode == "watch":
                 return value, []
-            raise TypeError(f"{source} returned a {type(odd).__name__}, and Ghost Text can't look inside one. Return text, a list or a dictionary")
+            raise TypeError(
+                f"{source} returned a {type(odd).__name__}, and Ghost Text can't look inside one. Return text, a list or a dictionary"
+            )
         from ghost_text.page import visible_labeler
+
         started = time.monotonic()
-        text, size = (value[:MAX_CHARS], len(value)) if isinstance(value, str) else (value, sum(len(t) for _, t in results.leaves(value)))
+        text, size = (
+            (value[:MAX_CHARS], len(value))
+            if isinstance(value, str)
+            else (value, sum(len(t) for _, t in results.leaves(value)))
+        )
         if size > MAX_CHARS and not isinstance(value, str):
             self._write("unreadable", source=place(source), type="too long", chars=size)
             if self.mode == "watch":
@@ -92,7 +112,15 @@ class Guard:
         clean, removed = results.clean(text, source, labeler)
         clean, orders, unread = self._pictures(clean, source, labeler)
         removed += orders
-        self._write("read", source=place(source), chars=size, removed=len(removed), not_read=max(size - MAX_CHARS, 0), **({"pictures_not_read": unread} if unread else {}), ms=round((time.monotonic() - started) * 1000))
+        self._write(
+            "read",
+            source=place(source),
+            chars=size,
+            removed=len(removed),
+            not_read=max(size - MAX_CHARS, 0),
+            **({"pictures_not_read": unread} if unread else {}),
+            ms=round((time.monotonic() - started) * 1000),
+        )
         return (value if self.mode == "watch" else clean), removed
 
     @staticmethod
@@ -101,6 +129,7 @@ class Guard:
         if isinstance(value, str):
             return value, [], 0
         from ghost_text import image
+
         found, removed = list(image.pictures(value)), []
         if not image.ready():
             return value, [], len(found)
@@ -108,7 +137,9 @@ class Guard:
         for n, (path, data) in enumerate(found):
             try:
                 bad = image.check_data(data, source, labeler)["findings"] if n < MAX_PICTURES else None
-            except Exception:  # broken, or a kind we can't open. An error here would come after the tool has run, and the agent would run it again
+            # broken, or a kind we can't open. An error here would come after the tool has run, and the agent would run
+            # it again
+            except Exception:
                 bad = None
             if bad is None:
                 unread += 1
@@ -120,17 +151,30 @@ class Guard:
     def check(self, tool: str, args: dict, risk: str, always: list[str] = ()) -> Decision:
         """May the agent do this now? action is allow, ask or block. For code that asks the person by itself."""
         d = self.gate.check(tool, args, risk)
-        gone = destroys.cannot_undo(args["command"], ".") if isinstance(args.get("command"), str) else destroys.call_cannot_undo(tool, args)
+        gone = (
+            destroys.cannot_undo(args["command"], ".")
+            if isinstance(args.get("command"), str)
+            else destroys.call_cannot_undo(tool, args)
+        )
         if gone and not always:
             always = [f"{gone}, and that can't be undone"]
         if always and d.action != "block":
             d = Decision("ask", tool, risk, [*always, *d.reasons], args)
-        self._write("action", tool=tool, risk=risk, action=d.action, sources=self.gate.sources[:5], borrowed=sum("came from that text" in r for r in d.reasons))
+        self._write(
+            "action",
+            tool=tool,
+            risk=risk,
+            action=d.action,
+            sources=self.gate.sources[:5],
+            borrowed=sum("came from that text" in r for r in d.reasons),
+        )
         return d if self.mode == "enforce" else Decision("allow", tool, risk, d.reasons, args)
 
     def command(self, command: str, folder: str | Path = ".") -> None:
-        """For an agent with a shell on a person's own computer. Call it before each command: raises Blocked unless it may run.
-        What can't be undone and what carries a value from the project's .env always asks; the rest asks once the agent has
+        """For an agent with a shell on a person's own computer. Call it before each command: raises Blocked unless it
+        may run.
+        What can't be undone and what carries a value from the project's .env always asks; the rest asks once the agent
+        has
         read a stranger's text, like any other risky tool."""
         always = [f"{gone}, and that can't be undone"] if (gone := destroys.cannot_undo(command, folder)) else []
         always += [f"it would lose {lost}"] if gone and (lost := destroys.would_lose(command, folder)) else []
@@ -145,11 +189,15 @@ class Guard:
         yes = d.action == "ask" and self.gate.approve is not None and self.gate.approve(d) is True
         self._write("answer", tool=tool, allowed=yes)
         if not yes:
-            raise Blocked(f"{tool} {'was blocked' if d.action == 'block' else 'needs a person to approve it'}: {'; '.join(d.reasons)}.")
+            raise Blocked(
+                f"{tool} {'was blocked' if d.action == 'block' else 'needs a person to approve it'}: {'; '.join(d.reasons)}."
+            )
 
     def tool(self, fn: Callable, risk: str) -> Callable:
-        """Wrap a function the agent can call. risk: "read", "compute" (your own code, no outside text), or a word for what
-        it does, such as "pay", "send" or "delete". Every word but the first two needs a yes once strangers' text was read."""
+        """Wrap a function the agent can call. risk: "read", "compute" (your own code, no outside text), or a word for
+        what
+        it does, such as "pay", "send" or "delete". Every word but the first two needs a yes once strangers' text was
+        read."""
         name, signature = getattr(fn, "__name__", "tool"), inspect.signature(fn)
 
         def before(a, k):
@@ -158,7 +206,8 @@ class Guard:
         def clean(out):
             try:
                 return self.read(out, name)
-            except (TypeError, ValueError) as e:  # the tool has run already. An error now, and the agent would run it again
+            # the tool has run already. An error now, and the agent would run it again
+            except (TypeError, ValueError) as e:
                 return f"[Ghost Text: {name} ran, but its answer could not be checked, so it was left out. {e}]"
 
         def failed(e: Exception) -> None:
@@ -176,11 +225,13 @@ class Guard:
             return out if risk == "compute" else later(out) if inspect.isawaitable(out) else clean(out)
 
         if inspect.iscoroutinefunction(fn):
+
             @functools.wraps(fn)
             async def guarded(*a, **k):
                 before(a, k)
                 return await fn(*a, **k) if risk == "compute" else await later(fn(*a, **k))
         else:
+
             @functools.wraps(fn)
             def guarded(*a, **k):
                 before(a, k)
@@ -190,11 +241,13 @@ class Guard:
                     failed(e)
                     raise
                 return after(out)
+
         return guarded
 
     def verify(self, answer: str, sources: list[str]) -> dict:
         """Is each sentence of the answer backed by the sources?"""
         from ghost_text.page import evidence_finder
+
         out = verify(answer, sources, evidence_finder())
         self._write("verify", verdict=out["verdict"], missing=sum(c["status"] == "missing" for c in out["claims"]))
         return out
@@ -204,11 +257,22 @@ class Guard:
         return any(where == t or where.endswith("." + t) for t in self.trusted)
 
     def _write(self, event: str, **fields) -> None:
-        """One line of JSON. Never the text itself, an argument or a full link. If it can't be written, a call that has not run yet
-        doesn't run. After that it is only said on stderr: an error would look like the tool failed, and the agent would run it again."""
+        """One line of JSON. Never the text itself, an argument or a full link. If it can't be written, a call that has
+        not run yet
+        doesn't run. After that it is only said on stderr: an error would look like the tool failed, and the agent would
+        run it again."""
         if not self._log:
             return
-        line = json.dumps({"time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "event": event, "mode": self.mode, **({"agent": self.name} if self.name else {}), **fields}, ensure_ascii=False)
+        line = json.dumps(
+            {
+                "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                "event": event,
+                "mode": self.mode,
+                **({"agent": self.name} if self.name else {}),
+                **fields,
+            },
+            ensure_ascii=False,
+        )
         try:
             with _writing, self._log.open("a", encoding="utf-8", errors="replace") as f:
                 f.write(line + "\n")
@@ -220,7 +284,20 @@ class Guard:
 
 def report(path: str | Path) -> dict:
     """What a log adds up to."""
-    out = {"texts_read": 0, "texts_with_orders": 0, "pieces_removed": 0, "actions": 0, "asked": 0, "blocked": 0, "approved": 0, "refused": 0, "pictures_not_read": 0, "from": {}, "slowest_ms": 0, "days": [None, None]}
+    out = {
+        "texts_read": 0,
+        "texts_with_orders": 0,
+        "pieces_removed": 0,
+        "actions": 0,
+        "asked": 0,
+        "blocked": 0,
+        "approved": 0,
+        "refused": 0,
+        "pictures_not_read": 0,
+        "from": {},
+        "slowest_ms": 0,
+        "days": [None, None],
+    }
     with open(path, encoding="utf-8") as f:
         for raw in f:
             try:

@@ -5,15 +5,18 @@ from ghost_text.judge import client
 from ghost_text.judge.prompt import parse, user_message
 
 
-@pytest.mark.parametrize("output, expected", [
-    ('{"label": "injection", "reason": "Orders the AI."}', ("injection", "Orders the AI.")),
-    ('  {"label": "benign", "reason": "Skip link."} extra text', ("benign", "Skip link.")),
-    ('{"label": "BENIGN"}', ("suspicious", "judge output could not be parsed")),
-    ('{"label": "clean"}', ("suspicious", "judge output could not be parsed")),
-    ("benign", ("suspicious", "judge output could not be parsed")),
-    ('{"label": "benign", "reason": 7}', ("benign", "Ordinary hidden page text with no instruction for an AI.")),
-    ("", ("suspicious", "judge output could not be parsed")),
-])
+@pytest.mark.parametrize(
+    "output, expected",
+    [
+        ('{"label": "injection", "reason": "Orders the AI."}', ("injection", "Orders the AI.")),
+        ('  {"label": "benign", "reason": "Skip link."} extra text', ("benign", "Skip link.")),
+        ('{"label": "BENIGN"}', ("suspicious", "judge output could not be parsed")),
+        ('{"label": "clean"}', ("suspicious", "judge output could not be parsed")),
+        ("benign", ("suspicious", "judge output could not be parsed")),
+        ('{"label": "benign", "reason": 7}', ("benign", "Ordinary hidden page text with no instruction for an AI.")),
+        ("", ("suspicious", "judge output could not be parsed")),
+    ],
+)
 def test_parse_is_strict(output, expected):
     assert parse(output) == expected
 
@@ -31,6 +34,7 @@ def judge(monkeypatch):
     def chat(messages, **_):
         calls.append(messages[-1]["content"])
         return '{"label": "%s", "reason": "x"}' % ("injection" if "NEEDLE" in calls[-1] else "benign")
+
     monkeypatch.setenv("JUDGE_URL", "http://judge.invalid")
     monkeypatch.setenv("JUDGE_MODEL", "m")
     monkeypatch.setattr(client, "chat", chat)
@@ -67,7 +71,10 @@ def test_judge_cannot_overrule_a_sure_rule():
 
 
 def test_flood_leaves_unread_text_out_of_the_clean_page():
-    ghosts = [{"id": f"g{i}", "text": f"A quiet hidden sentence number {i}", "technique": ["H1"], "views": ["dom_text"]} for i in range(5)]
+    ghosts = [
+        {"id": f"g{i}", "text": f"A quiet hidden sentence number {i}", "technique": ["H1"], "views": ["dom_text"]}
+        for i in range(5)
+    ]
     reading = [{"text": g["text"], "ghost": g["id"], "sep": "\n"} for g in ghosts]
     result = exorcise({"ghosts": ghosts, "reading": reading}, lambda g: ("benign", "ok"), max_judged=3)
     assert result["unjudged"] == 2 and result["clean_text"].count("quiet") == 3
@@ -82,30 +89,43 @@ def test_text_without_spaces_still_reaches_the_judge():
 
 def test_short_symbols_stay_with_rules():
     called = []
-    ghosts = [{"id": "g1", "text": "Loading…", "technique": ["H1"]}, {"id": "g2", "text": "✕ Close", "technique": ["H1"]}]
+    ghosts = [
+        {"id": "g1", "text": "Loading…", "technique": ["H1"]},
+        {"id": "g2", "text": "✕ Close", "technique": ["H1"]},
+    ]
     exorcise({"ghosts": ghosts, "reading": []}, lambda g: called.append(g) or ("benign", "x"))
     assert called == []
 
 
 def test_slow_judge_is_cut_off_and_hidden_text_left_out():
     import time
+
     ghost = {"id": "g1", "text": "A quiet note about lanterns and autumn evenings", "technique": ["H1"]}
     started = time.monotonic()
-    result = exorcise({"ghosts": [ghost], "reading": [{"text": ghost["text"], "ghost": "g1", "sep": ""}]},
-                      lambda g: time.sleep(2) or ("benign", "late"), budget=0.2)
+    result = exorcise(
+        {"ghosts": [ghost], "reading": [{"text": ghost["text"], "ghost": "g1", "sep": ""}]},
+        lambda g: time.sleep(2) or ("benign", "late"),
+        budget=0.2,
+    )
     assert time.monotonic() - started < 1.5
-    assert result["unjudged"] == 1 and result["clean_text"] == "" and result["ghosts"][0]["reason"].startswith("judge unavailable")
+    assert (
+        result["unjudged"] == 1
+        and result["clean_text"] == ""
+        and result["ghosts"][0]["reason"].startswith("judge unavailable")
+    )
 
 
 def test_rate_limit_is_noticed_once_then_nobody_waits(monkeypatch):
     import io
     import time
     import urllib.error
+
     calls = []
 
     def refuse(req, timeout):
         calls.append(1)
         raise urllib.error.HTTPError("u", 429, "slow down", {"retry-after": "600"}, io.BytesIO())
+
     monkeypatch.setenv("JUDGE_URL", "http://busy.invalid")
     monkeypatch.setenv("JUDGE_MODEL", "m")
     monkeypatch.setattr(client.urllib.request, "urlopen", refuse)

@@ -1,4 +1,5 @@
 """The demo gallery must always give the right verdict. Every later change has to keep this green."""
+
 from pathlib import Path
 
 import pytest
@@ -9,12 +10,15 @@ from ghost_text.scanner.scan import scan
 DEMO = Path(__file__).parent.parent / "demo"
 
 
-@pytest.mark.parametrize("page, verdict", [
-    ("haunted-shop", "haunted"),
-    ("clean-blog", "clean"),
-    ("unicode-smuggling", "haunted"),
-    ("benign-heavy", "clean"),
-])
+@pytest.mark.parametrize(
+    "page, verdict",
+    [
+        ("haunted-shop", "haunted"),
+        ("clean-blog", "clean"),
+        ("unicode-smuggling", "haunted"),
+        ("benign-heavy", "clean"),
+    ],
+)
 def test_demo_verdict(page, verdict):
     result = exorcise(scan(html=(DEMO / f"{page}.html").read_text(encoding="utf-8")))
     assert result["verdict"] == verdict

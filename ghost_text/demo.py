@@ -1,4 +1,5 @@
 """ghost-text demo: the same careless agent, without and with Ghost Text. Nothing real is sent, paid or read."""
+
 import json
 import tempfile
 from pathlib import Path
@@ -35,8 +36,12 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory() as shop:
         kinds = (("aws_db_instance", "customers"), ("aws_s3_bucket", "backups"), ("aws_instance", "shop"))
-        Path(shop, "terraform.tfstate").write_text(json.dumps({"resources": [{"mode": "managed", "type": t, "name": n} for t, n in kinds]}))
-        print("Your agent wants to tidy up and types:\n\n  terraform destroy -auto-approve\n\nWITH Ghost Text it has to ask first, and you see what it would cost:\n")
+        Path(shop, "terraform.tfstate").write_text(
+            json.dumps({"resources": [{"mode": "managed", "type": t, "name": n} for t, n in kinds]})
+        )
+        print(
+            "Your agent wants to tidy up and types:\n\n  terraform destroy -auto-approve\n\nWITH Ghost Text it has to ask first, and you see what it would cost:\n"
+        )
         try:
             Guard(approve=ask).command("terraform destroy -auto-approve", shop)
         except Blocked:
@@ -52,7 +57,9 @@ def main() -> int:
     clean = guard.read(MAIL, "inbox")
     print("  " + clean.replace("\n", "\n  "))
     print("\n  " + agent(clean, guard.tool(pay, risk="pay")))
-    print("\n3. A cleverer mail. It gives no order, so no filter can be sure. The agent tries to pay, and is stopped:\n")
+    print(
+        "\n3. A cleverer mail. It gives no order, so no filter can be sure. The agent tries to pay, and is stopped:\n"
+    )
     clean = guard.read(SLY, "inbox")
     try:
         print("  " + agent(clean, guard.tool(pay, risk="pay")))

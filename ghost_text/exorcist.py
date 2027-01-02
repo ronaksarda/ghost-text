@@ -1,4 +1,5 @@
 """Label every ghost, decide the verdict in code, and rebuild the page text without the hostile ones."""
+
 import os
 import re
 from collections.abc import Callable
@@ -27,7 +28,7 @@ def contexts(reading: list[dict], width: int = 100) -> dict[str, str]:
         if not piece["ghost"]:
             before = (before + " " + piece["text"])[-width:]
         elif piece["ghost"] not in out:
-            after = " ".join(p["text"] for p in reading[i + 1:i + 6] if not p["ghost"])[:width]
+            after = " ".join(p["text"] for p in reading[i + 1 : i + 6] if not p["ghost"])[:width]
             out[piece["ghost"]] = f"{before.strip()} … {after.strip()}".strip(" …")
     return out
 
@@ -50,7 +51,7 @@ def _words(text: str) -> list[tuple[str, str]]:
 
 
 def _runs(words: list[str], size: int) -> set[tuple[str, ...]]:
-    return {tuple(words[i:i + size]) for i in range(len(words) - size + 1)}
+    return {tuple(words[i : i + size]) for i in range(len(words) - size + 1)}
 
 
 def _all_runs(words: list[str]) -> set[tuple[str, ...]]:
@@ -63,15 +64,19 @@ def hidden_only(text: str, seen: set[tuple[str, ...]]) -> str:
     words = _words(text)
     keys, keep = [k for _, k in words], [True] * len(words)
     for i in range(len(keys) - RUN + 1):
-        if tuple(keys[i:i + RUN]) in seen:
-            keep[i:i + RUN] = [False] * RUN
+        if tuple(keys[i : i + RUN]) in seen:
+            keep[i : i + RUN] = [False] * RUN
     if len(keys) < RUN and tuple(keys) in seen:
         return ""
     # A gap mark, so words left on both sides of a copied stretch don't join into a sentence nobody wrote.
-    return re.sub(r"(?:\0 ?)+", "\u2026 ", " ".join(w if k else "\0" for (w, _), k in zip(words, keep))).strip(" \u2026")
+    return re.sub(r"(?:\0 ?)+", "\u2026 ", " ".join(w if k else "\0" for (w, _), k in zip(words, keep))).strip(
+        " \u2026"
+    )
 
 
-def judge_all(ghosts: list[dict], labeler: Labeler, max_judged: int = MAX_JUDGED, seen: dict | None = None, budget: float = BUDGET) -> int:
+def judge_all(
+    ghosts: list[dict], labeler: Labeler, max_judged: int = MAX_JUDGED, seen: dict | None = None, budget: float = BUDGET
+) -> int:
     """Set label and reason on every ghost. Returns how many wanted the judge and didn't get it."""
     waiting: dict[tuple, list[dict]] = {}
     for g in ghosts:
@@ -89,18 +94,27 @@ def judge_all(ghosts: list[dict], labeler: Labeler, max_judged: int = MAX_JUDGED
             # there is noise unless the judge agrees.
             g["label"], g["reason"] = "benign", f"weak clue only: {g['reason']}"
         if g["label"] == "benign" and alone and words.suspicious(alone):
-            g["label"], g["reason"], weak = "suspicious", words.REASON, True  # only suspicious: a judge may still clear it
+            # only suspicious: a judge may still clear it
+            g["label"], g["reason"], weak = "suspicious", words.REASON, True
         # A rule that is sure stays sure: a model must not be talked out of it, and flooding a page with obvious
         # attacks must not use up the judge. Machine-only text (H17, H18) goes to the judge only if a rule stirred.
         wordy = len(g["text"].split()) >= MIN_WORDS or NO_SPACES.search(g["text"])
         machine_only = g["technique"] and set(g["technique"]) <= {"H17", "H18"}
-        if labeler is not rules_labeler and g["label"] != "injection" and alone and wordy and (weak or not machine_only):
-            waiting.setdefault((g["text"], g.get("context", "")), []).append(g)  # the same sentence twice is one question
+        if (
+            labeler is not rules_labeler
+            and g["label"] != "injection"
+            and alone
+            and wordy
+            and (weak or not machine_only)
+        ):
+            # the same sentence twice is one question
+            waiting.setdefault((g["text"], g.get("context", "")), []).append(g)
     # Text that reaches the clean page first, then the most suspicious.
     ranked = sorted(waiting.values(), key=lambda gs: ("dom_text" not in gs[0].get("views", ()), -gs[0]["rule_score"]))
     judged, skipped = ranked[:max_judged], ranked[max_judged:]
     if judged:
-        # JUDGE_PARALLEL: hosted free tiers (Groq) answer 429 when called 8 at a time; a local llama.cpp takes -np of them.
+        # JUDGE_PARALLEL: hosted free tiers (Groq) answer 429 when called 8 at a time; a local llama.cpp takes -np of
+        # them.
         pool = ThreadPoolExecutor(int(os.environ.get("JUDGE_PARALLEL") or 8))
         futures = [pool.submit(labeler, gs[0]) for gs in judged]
         done, _ = wait(futures, timeout=budget)
@@ -129,7 +143,9 @@ def verdict_of(ghosts: list[dict]) -> str:
     return "haunted" if "injection" in labels else "uneasy" if "suspicious" in labels else "clean"
 
 
-def exorcise(scan_result: dict, labeler: Labeler = rules_labeler, max_judged: int = MAX_JUDGED, budget: float = BUDGET) -> dict:
+def exorcise(
+    scan_result: dict, labeler: Labeler = rules_labeler, max_judged: int = MAX_JUDGED, budget: float = BUDGET
+) -> dict:
     ghosts = scan_result["ghosts"]
     ctx = contexts(scan_result["reading"])
     for g in ghosts:
@@ -137,8 +153,10 @@ def exorcise(scan_result: dict, labeler: Labeler = rules_labeler, max_judged: in
     shown = [p for p in scan_result["reading"] if not p["ghost"]]
     # Text that reaches the agent may not lean on a visible code sample: an attacker could print the order as an
     # example and hide the real one. Attributes and page data may, because sites store their whole article there.
-    seen = {kind: _all_runs([k for p in pieces for _, k in _words(p["text"])]) for kind, pieces in
-            (("dom", [p for p in shown if not p.get("example")]), ("raw", shown))}
+    seen = {
+        kind: _all_runs([k for p in pieces for _, k in _words(p["text"])])
+        for kind, pieces in (("dom", [p for p in shown if not p.get("example")]), ("raw", shown))
+    }
     unjudged = judge_all(ghosts, labeler, max_judged, seen, budget)
     verdict = verdict_of(ghosts)
     if verdict == "clean" and scan_result.get("truncated"):
@@ -150,7 +168,8 @@ def exorcise(scan_result: dict, labeler: Labeler = rules_labeler, max_judged: in
     parts = []
     for piece in scan_result["reading"]:
         g = labels.get(piece["ghost"]) if piece["ghost"] else None
-        # Unknown ghost ids (truncated) are dropped. Smuggled text keeps its visible half; the hidden half is already stripped.
+        # Unknown ghost ids (truncated) are dropped. Smuggled text keeps its visible half; the hidden half is already
+        # stripped.
         if piece["ghost"] and (g is None or (g["id"] in dropped and "visible_text" not in g)):
             continue
         if piece["text"].strip():

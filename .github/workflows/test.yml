@@ -14,7 +14,7 @@ jobs:
       matrix:
         part:  # three independent groups, each on its own machine
           - tests/test_api.py tests/test_paid.py tests/test_web.py
-          - tests/test_scanner.py tests/test_techniques.py tests/test_demo.py tests/test_exorcist.py tests/test_evasions.py
+          - tests/test_scanner.py tests/test_techniques.py tests/test_demo.py tests/test_exorcist.py tests/test_evasions.py tests/test_redirects.py
           - tests/test_extension.py tests/test_judge.py tests/test_eval.py tests/test_check.py tests/test_gate.py tests/test_verify.py tests/test_tools.py tests/test_words.py tests/test_local.py tests/test_plugin.py tests/test_guard.py tests/test_markup.py tests/test_server.py tests/test_image.py tests/test_workspace.py tests/test_localtools.py tests/test_show.py tests/test_undo.py tests/test_nudge.py tests/test_drive.py
     steps:
       - uses: actions/checkout@v6

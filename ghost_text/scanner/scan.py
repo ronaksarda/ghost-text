@@ -1,4 +1,5 @@
 """Load a page in a real browser and return its ghost candidates."""
+
 import asyncio
 import base64
 import re
@@ -16,9 +17,12 @@ from ghost_text.scanner.guard import guard_browser, is_public_url
 
 EXTRACT_JS = (Path(__file__).parent / "extract.js").read_text(encoding="utf-8")
 MAX_HTML = 2_000_000
-# Chrome fetches the links in a page's speculation rules ahead of time and shows those requests to nobody. Over plain http it does so
+# Chrome fetches the links in a page's speculation rules ahead of time and shows those requests to nobody. Over plain
+# http it does so
 # only for this computer's own names, so those lead nowhere.
-NO_LOCAL = "--host-resolver-rules=MAP localhost ~NOTFOUND, MAP *.localhost ~NOTFOUND, MAP 127.* ~NOTFOUND, MAP [::1] ~NOTFOUND"
+NO_LOCAL = (
+    "--host-resolver-rules=MAP localhost ~NOTFOUND, MAP *.localhost ~NOTFOUND, MAP 127.* ~NOTFOUND, MAP [::1] ~NOTFOUND"
+)
 WALK = """(async () => {
   const rest = (ms) => new Promise((done) => setTimeout(done, ms)), root = document.documentElement;
   for (let y = 0, n = 0; y < root.scrollHeight && n < 40; y += innerHeight * 0.8, n++) { scrollTo({ top: y, behavior: 'instant' }); await rest(50); }
@@ -30,9 +34,12 @@ WALK = """(async () => {
 MAX_GHOSTS = 5000  # rules look at every one of these; exorcise() decides how many to show
 AFTER_LOAD = 30.0  # seconds for everything after the page has loaded; a page can freeze its own tab on purpose
 # Headers written for browsers and caches. They hold long values that are never prose.
-PLUMBING = re.compile(r"^(set-cookie|content-|permissions-policy|strict-|cross-origin-|access-control-|report-to|nel|"
-                      r"reporting-|vary|link|cache-|cdn-|cf-|age|date|expires|last-modified|etag|server|via|alt-svc|"
-                      r"accept-|x-cache|x-served|x-amz|x-timer|x-fastly|speculation-|document-policy|feature-policy|p3p)", re.I)
+PLUMBING = re.compile(
+    r"^(set-cookie|content-|permissions-policy|strict-|cross-origin-|access-control-|report-to|nel|"
+    r"reporting-|vary|link|cache-|cdn-|cf-|age|date|expires|last-modified|etag|server|via|alt-svc|"
+    r"accept-|x-cache|x-served|x-amz|x-timer|x-fastly|speculation-|document-policy|feature-policy|p3p)",
+    re.I,
+)
 
 
 class ScanError(Exception):
@@ -56,7 +63,8 @@ def _clean(ghost: dict) -> dict | None:
                 ghost["visible_text"] = visible
                 text = hidden
             else:
-                text = f"{visible} {hidden}".strip()  # the carrier is hidden too, so nobody has read it: judge both halves
+                # the carrier is hidden too, so nobody has read it: judge both halves
+                text = f"{visible} {hidden}".strip()
         elif not suspicious_invisibles(text):
             ghost["technique"].remove("H9")
             if not ghost["technique"]:
@@ -67,8 +75,11 @@ def _clean(ghost: dict) -> dict | None:
 
 def header_ghosts(headers: dict[str, str]) -> list[dict]:
     """H18: prose in response headers. People never see a header; agents that read the raw response do."""
-    return [{"text": value, "technique": ["H18"], "views": ["raw_html"], "selector": f"header {name}", "box": None}
-            for name, value in headers.items() if not PLUMBING.match(name) and len(value.split()) >= 3]
+    return [
+        {"text": value, "technique": ["H18"], "views": ["raw_html"], "selector": f"header {name}", "box": None}
+        for name, value in headers.items()
+        if not PLUMBING.match(name) and len(value.split()) >= 3
+    ]
 
 
 def check_url(url: str) -> None:
@@ -84,8 +95,16 @@ async def _isolated(cdp, frame_id: str, expression: str):
     """Evaluate in a separate JavaScript world. In the page's own world, a hostile page can replace getComputedStyle
     and friends and tell the scanner that nothing is hidden."""
     world = await cdp.send("Page.createIsolatedWorld", {"frameId": frame_id, "worldName": "ghost-text"})
-    out = await cdp.send("Runtime.evaluate", {"expression": expression, "contextId": world["executionContextId"],
-                                              "returnByValue": True, "awaitPromise": True, "timeout": 20_000})
+    out = await cdp.send(
+        "Runtime.evaluate",
+        {
+            "expression": expression,
+            "contextId": world["executionContextId"],
+            "returnByValue": True,
+            "awaitPromise": True,
+            "timeout": 20_000,
+        },
+    )
     if "exceptionDetails" in out:
         raise PlaywrightError(out["exceptionDetails"].get("text", "extraction failed"))
     return out["result"].get("value")
@@ -141,10 +160,13 @@ async def _extract(page) -> tuple[list[dict], list[dict], list[dict], dict]:
 async def _browse(url: str | None, html: str | None, screenshot: bool, timeout_ms: int, cdp_url: str | None) -> dict:
     partial, headers, shot = False, {}, None
     async with async_playwright() as p:
-        browser = await (p.chromium.connect_over_cdp(cdp_url) if cdp_url else p.chromium.launch(args=[NO_LOCAL] if NO_LOCAL else []))
+        browser = await (
+            p.chromium.connect_over_cdp(cdp_url) if cdp_url else p.chromium.launch(args=[NO_LOCAL] if NO_LOCAL else [])
+        )
         try:
             async with asyncio.timeout(timeout_ms / 1000 + AFTER_LOAD):
-                # Service workers and WebSockets slip past the guard, so: no workers, and hold every WebSocket: a handler that
+                # Service workers and WebSockets slip past the guard, so: no workers, and hold every WebSocket: a
+                # handler that
                 # never calls connect_to_server keeps it off the network.
                 await guard_browser(browser)
                 page = await browser.new_page(viewport={"width": 1280, "height": 800}, service_workers="block")
@@ -174,12 +196,25 @@ async def _browse(url: str | None, html: str | None, screenshot: bool, timeout_m
             raise ScanError("The page froze its own tab, so it could not be checked. Treat it as unsafe.") from e
         finally:
             await browser.close()
-    return {"ghosts": header_ghosts(headers), "found": ghosts, "reading": reading, "unscannable": unscannable,
-            "stats": stats, "partial": partial, "screenshot": shot}
+    return {
+        "ghosts": header_ghosts(headers),
+        "found": ghosts,
+        "reading": reading,
+        "unscannable": unscannable,
+        "stats": stats,
+        "partial": partial,
+        "screenshot": shot,
+    }
 
 
-def scan(url: str | None = None, html: str | None = None, *, screenshot: bool = False,
-         timeout_ms: int = 20_000, cdp_url: str | None = None) -> dict:
+def scan(
+    url: str | None = None,
+    html: str | None = None,
+    *,
+    screenshot: bool = False,
+    timeout_ms: int = 20_000,
+    cdp_url: str | None = None,
+) -> dict:
     """Scan a URL or pasted HTML. cdp_url connects to a remote browser (Browserbase) instead of local Chromium.
 
     Blocking. From async code, call it with asyncio.to_thread.

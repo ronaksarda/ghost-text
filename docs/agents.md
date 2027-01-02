@@ -194,7 +194,7 @@ ghost_text/  the library, and all pip installs
   markup.py    raw HTML taken apart without a browser
   results.py   tool results and JSON cleaned without changing their shape
   proxy.py, server.py   in front of an MCP server, and over HTTP
-  destroys.py  what a command would destroy for good
+  destroys/    what a command would destroy for good
   undo.py      a copy of files before they are deleted
   install.py   puts it in front of every coding agent on a computer
   show.py      the page with what the agent does

@@ -26,7 +26,7 @@ ghost-text = "ghost_text.cli:main"
 Homepage = "https://github.com/ronaksarda/ghost-text"
 
 [tool.setuptools]
-packages = ["ghost_text", "ghost_text.scanner", "ghost_text.rules", "ghost_text.judge", "ghost_text.hook"]
+packages = ["ghost_text", "ghost_text.scanner", "ghost_text.rules", "ghost_text.judge", "ghost_text.destroys", "ghost_text.plugin", "ghost_text.hook"]
 
 [tool.setuptools.package-dir]
 ghost_text = "ghost_text"
@@ -39,3 +39,6 @@ version = {attr = "ghost_text.__version__"}
 ghost_text = ["show.html"]
 "ghost_text.scanner" = ["extract.js"]
 "ghost_text.rules" = ["words.tsv.gz", "short.tsv.gz"]
+
+[tool.ruff]
+line-length = 120

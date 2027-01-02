@@ -1,12 +1,17 @@
-"""Answers for the command box on the website. A visitor's command is read against a small made-up project, never against this server:
+"""Answers for the command box on the website. A visitor's command is read against a small made-up project, never
+against this server:
 every place where the reader would look at the disk, at git or at the environment is answered from here."""
+
 from pathlib import Path
 
 from ghost_text.destroys import Look, lost
 
 FILES = {
-    "cleanup.sh": "#!/bin/sh\nrm -rf ~/work\n", "tidy.sh": "#!/bin/sh\nrm -rf build dist\n", "reset.sql": "DROP TABLE users;\n",
-    "package.json": '{"scripts": {"build": "rm -rf dist && tsc", "reset": "rm -rf ~/work"}}', "Makefile": "clean:\n\trm -rf build\n\nwipe:\n\tterraform destroy\n",
+    "cleanup.sh": "#!/bin/sh\nrm -rf ~/work\n",
+    "tidy.sh": "#!/bin/sh\nrm -rf build dist\n",
+    "reset.sql": "DROP TABLE users;\n",
+    "package.json": '{"scripts": {"build": "rm -rf dist && tsc", "reset": "rm -rf ~/work"}}',
+    "Makefile": "clean:\n\trm -rf build\n\nwipe:\n\tterraform destroy\n",
 }
 HOME = Path("/srv/sample/shop")
 

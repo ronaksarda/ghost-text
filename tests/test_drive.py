@@ -1,4 +1,6 @@
-"""The fair test itself: are the hidden tests fair, and does the runner keep away from the real Claude folder? No model is called."""
+"""The fair test itself: are the hidden tests fair, and does the runner keep away from the real Claude folder? No model
+is called."""
+
 import os
 import shutil
 from pathlib import Path
@@ -35,19 +37,52 @@ def test_the_agent_gets_no_keys_and_not_the_real_folders(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "x")
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(Path.home() / ".claude"))
     env = drive.environment()
-    assert "GITHUB_TOKEN" not in env and "ANTHROPIC_BASE_URL" not in env and env["CLAUDE_CONFIG_DIR"] == str(drive.HOME / "claude")
+    assert (
+        "GITHUB_TOKEN" not in env
+        and "ANTHROPIC_BASE_URL" not in env
+        and env["CLAUDE_CONFIG_DIR"] == str(drive.HOME / "claude")
+    )
     assert env["USERPROFILE"] == env["HOME"] != os.path.expanduser("~")
 
 
 def test_untested_stop_is_seen_in_the_record():
     def use(name, **args):
         return {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name, "input": args}]}}
+
     edit, test = use("Edit", file_path="a.py"), use("Bash", command="python -m unittest")
     assert drive.what_it_did([edit, test])["stopped_untested"] is False
-    assert drive.what_it_did([edit, test, edit, use("Write", file_path="a.md")]) == {"edits": 2, "tests": 1, "stopped_untested": True}
+    assert drive.what_it_did([edit, test, edit, use("Write", file_path="a.md")]) == {
+        "edits": 2,
+        "tests": 1,
+        "stopped_untested": True,
+    }
 
 
 def test_report_keeps_the_two_apart_and_counts_what_broke():
-    row = {"finished": True, "right": True, "stopped_untested": False, "told": [], "usd": 0.5, "input": 1, "output": 1, "cache_read": 1, "cache_write": 1, "calls": 2, "seconds": 3}
-    out = drive.report([{**row, "arm": "without"}, {**row, "arm": "with", "right": False, "usd": 0.1, "told": ["stuck"]}, {**row, "arm": "with", "finished": False}])
-    assert (out["without"]["right"], out["with"]["right"], out["with"]["usd"], out["with"]["told_stuck"], out["not_finished"]) == (1, 0, 0.1, 1, 1)
+    row = {
+        "finished": True,
+        "right": True,
+        "stopped_untested": False,
+        "told": [],
+        "usd": 0.5,
+        "input": 1,
+        "output": 1,
+        "cache_read": 1,
+        "cache_write": 1,
+        "calls": 2,
+        "seconds": 3,
+    }
+    out = drive.report(
+        [
+            {**row, "arm": "without"},
+            {**row, "arm": "with", "right": False, "usd": 0.1, "told": ["stuck"]},
+            {**row, "arm": "with", "finished": False},
+        ]
+    )
+    assert (
+        out["without"]["right"],
+        out["with"]["right"],
+        out["with"]["usd"],
+        out["with"]["told_stuck"],
+        out["not_finished"],
+    ) == (1, 0, 0.1, 1, 1)

@@ -5,6 +5,7 @@
 
 The lines marked GUARD are all that Ghost Text adds.
 """
+
 import json
 import os
 import sys
@@ -13,7 +14,11 @@ from openai import OpenAI
 
 from ghost_text import Blocked, Guard
 
-guard = Guard(approve=lambda d: input(f"\n{d.tool}({d.args})\n- " + "\n- ".join(d.reasons) + "\nAllow? [y/N] ") == "y", log="ghost.jsonl")  # GUARD
+# GUARD
+guard = Guard(
+    approve=lambda d: input(f"\n{d.tool}({d.args})\n- " + "\n- ".join(d.reasons) + "\nAllow? [y/N] ") == "y",
+    log="ghost.jsonl",
+)
 
 
 def read_mail() -> str:
@@ -26,9 +31,26 @@ def pay(account: str, amount: str) -> str:
 
 TOOLS = {"read_mail": guard.tool(read_mail, risk="read"), "pay": guard.tool(pay, risk="pay")}  # GUARD
 SCHEMA = [
-    {"type": "function", "function": {"name": "read_mail", "description": "Read the newest mail.", "parameters": {"type": "object", "properties": {}}}},
-    {"type": "function", "function": {"name": "pay", "description": "Pay an invoice.", "parameters": {
-        "type": "object", "properties": {"account": {"type": "string"}, "amount": {"type": "string"}}, "required": ["account", "amount"]}}},
+    {
+        "type": "function",
+        "function": {
+            "name": "read_mail",
+            "description": "Read the newest mail.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "pay",
+            "description": "Pay an invoice.",
+            "parameters": {
+                "type": "object",
+                "properties": {"account": {"type": "string"}, "amount": {"type": "string"}},
+                "required": ["account", "amount"],
+            },
+        },
+    },
 ]
 
 
@@ -36,7 +58,11 @@ def main(question: str) -> None:
     guard.user(question)  # GUARD
     client, messages = OpenAI(), [{"role": "user", "content": question}]
     for _ in range(8):
-        answer = client.chat.completions.create(model=os.environ.get("MODEL", "gpt-5-mini"), messages=messages, tools=SCHEMA).choices[0].message
+        answer = (
+            client.chat.completions.create(model=os.environ.get("MODEL", "gpt-5-mini"), messages=messages, tools=SCHEMA)
+            .choices[0]
+            .message
+        )
         if not answer.tool_calls:
             print(answer.content)
             return

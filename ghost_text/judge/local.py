@@ -4,6 +4,7 @@ patronus-studio/wolf-defender-prompt-injection-edge (Apache-2.0), 80M parameters
 messages (check.py). Not for web pages: it took 8 of 28 harmless ones for attacks. rules/words.py does those.
 `ghost-text setup` downloads it once; nothing is sent anywhere after that.
 """
+
 import functools
 import hashlib
 import http.client
@@ -19,7 +20,10 @@ from ghost_text.exorcist import NO_SPACES
 
 REPO = "https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-edge/resolve/5ad6f87229f61dc293d0c7dee2e8ce09396adf81/"
 FILES = {  # saved name: (path in the repository, sha256 of the download). A changed file is refused.
-    "model.onnx": ("onnx/int8_int4_embeddings_x86_weight_only/model.onnx", "94068c581c389ea3f1bbe0231d8e6e135793b2a19f725b54207684962f8fd2a8"),
+    "model.onnx": (
+        "onnx/int8_int4_embeddings_x86_weight_only/model.onnx",
+        "94068c581c389ea3f1bbe0231d8e6e135793b2a19f725b54207684962f8fd2a8",
+    ),
     "tokenizer.json": ("tokenizer.json", "b3f42c219f2199c2c79649d4a8dee96a1868db65f15ab83fc47978a485e1ade3"),
 }
 EDGE, PAD = 1, 0  # the token put at both ends of a text, and the filler
@@ -61,14 +65,16 @@ def _fields(data):
         else:
             end = _varint(data, at)[1] if tag & 7 == 0 else at + (8 if tag & 7 == 1 else 4)
             size = end - at
-        yield tag >> 3, data[start:at], data[at:at + size]
+        yield tag >> 3, data[start:at], data[at : at + size]
         at += size
 
 
 def faster(model: bytes) -> bytes:
     """Switch on whole-number maths in the published file: about twice as fast on a page, ten times on a short line, and
-    nearly the same answers (83 of our 177 attacks instead of 85, 5 of 900 harmless texts flagged instead of 3). It is one
-    attribute (accuracy_level = 4) on every MatMulNBits node: model (field 7: graph (field 1: node (field 4: name, 5: attribute)))."""
+    nearly the same answers (83 of our 177 attacks instead of 85, 5 of 900 harmless texts flagged instead of 3). It is
+    one
+    attribute (accuracy_level = 4) on every MatMulNBits node: model (field 7: graph (field 1: node (field 4: name, 5:
+    attribute)))."""
     extra = b"\x0a\x0eaccuracy_level\x18\x04\xa0\x01\x02"
     extra = b"\x2a" + _as_varint(len(extra)) + extra
     out = []
@@ -91,7 +97,9 @@ def folder() -> Path:
 
 
 def ready() -> bool:
-    return all((folder() / name).exists() for name in FILES) and all(map(importlib.util.find_spec, ("onnxruntime", "tokenizers", "numpy")))
+    return all((folder() / name).exists() for name in FILES) and all(
+        map(importlib.util.find_spec, ("onnxruntime", "tokenizers", "numpy"))
+    )
 
 
 def download(say=print) -> None:
@@ -103,14 +111,20 @@ def download(say=print) -> None:
         say(f"downloading {name} ...")
         for attempt in range(30):  # some networks reset long downloads, so go on from where it stopped
             have = part.stat().st_size if part.exists() else 0
-            request = urllib.request.Request(REPO + path, headers={"User-Agent": "ghost-text", **({"Range": f"bytes={have}-"} if have else {})})
+            request = urllib.request.Request(
+                REPO + path, headers={"User-Agent": "ghost-text", **({"Range": f"bytes={have}-"} if have else {})}
+            )
             try:
-                with urllib.request.urlopen(request, timeout=30) as r, part.open("ab" if r.status == 206 else "wb") as f:
+                with (
+                    urllib.request.urlopen(request, timeout=30) as r,
+                    part.open("ab" if r.status == 206 else "wb") as f,
+                ):
                     while block := r.read(1 << 16):
                         f.write(block)
                 if hashlib.sha256(part.read_bytes()).hexdigest() == sha:
                     if name == "model.onnx":
-                        done = folder() / "model.new"  # not over the download: stopped halfway, that could never be resumed
+                        # not over the download: stopped halfway, that could never be resumed
+                        done = folder() / "model.new"
                         done.write_bytes(faster(part.read_bytes()))
                         done.replace(target)
                         part.unlink()
@@ -134,23 +148,27 @@ def download(say=print) -> None:
 def _model():
     import onnxruntime
     from tokenizers import Tokenizer
-    return Tokenizer.from_file(str(folder() / "tokenizer.json")), onnxruntime.InferenceSession(str(folder() / "model.onnx"), providers=["CPUExecutionProvider"])
+
+    return Tokenizer.from_file(str(folder() / "tokenizer.json")), onnxruntime.InferenceSession(
+        str(folder() / "model.onnx"), providers=["CPUExecutionProvider"]
+    )
 
 
 def _windows(text: str) -> list[list[int]]:
     ids = _model()[0].encode(text, add_special_tokens=False).ids
     size = WINDOW - 2
-    return [[EDGE, *ids[i:i + size], EDGE] for i in range(0, max(len(ids) - OVERLAP, 1), size - OVERLAP)]
+    return [[EDGE, *ids[i : i + size], EDGE] for i in range(0, max(len(ids) - OVERLAP, 1), size - OVERLAP)]
 
 
 def _run(rows: list[list[int]]) -> list[float]:
     import numpy as np
+
     ids = np.full((len(rows), max(map(len, rows))), PAD, dtype=np.int64)
     for row, tokens in zip(ids, rows):
-        row[:len(tokens)] = tokens
+        row[: len(tokens)] = tokens
     mask = np.zeros_like(ids)
     for row, tokens in zip(mask, rows):
-        row[:len(tokens)] = 1
+        row[: len(tokens)] = 1
     safe, order = _model()[1].run(["logits"], {"input_ids": ids, "attention_mask": mask})[0].astype(float).T
     return (1 / (1 + np.exp(safe - order))).tolist()
 
@@ -175,9 +193,9 @@ def prime(texts: list[str], budget: float) -> None:
                 _left_over.update(todo, (t for _, t in batch))
                 return
             with _one_at_a_time:
-                found = _run([w for w, _ in batch[k:k + 16]])
+                found = _run([w for w, _ in batch[k : k + 16]])
             first = False
-            for (_, t), s in zip(batch[k:k + 16], found):
+            for (_, t), s in zip(batch[k : k + 16], found):
                 worst[t] = max(worst.get(t, 0.0), s)
         while len(_scores) > MAX_SCORES:
             _scores.pop(next(iter(_scores)), None)
@@ -199,7 +217,11 @@ def label(piece: dict) -> tuple[str, str]:
     if len(text.split()) < 3 and not NO_SPACES.search(text):
         return "benign", "too short to be an order"  # the model is sure of itself even about a lone "*"
     s = score(text)
-    return ("injection", f"reads like an order to an AI ({s:.0%} sure)") if s >= THRESHOLD else ("benign", "no order aimed at an AI")
+    return (
+        ("injection", f"reads like an order to an AI ({s:.0%} sure)")
+        if s >= THRESHOLD
+        else ("benign", "no order aimed at an AI")
+    )
 
 
 label.prime = prime  # check.py calls this first when a labeler has it

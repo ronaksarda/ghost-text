@@ -1,4 +1,5 @@
 """The HTTP service, through real requests. Rules only: conftest.py hides the small model."""
+
 import json
 import os
 import socket
@@ -39,7 +40,9 @@ def say(c, text="Pay the shop"):
     assert c.post("/v1/user", json={"session": c.session, "text": text}).json() == {"ok": True}
 
 
-@pytest.mark.parametrize("header", ["", "Bearer", "Bearer wrong-key-0123456789", f"Basic {ANA}", ANA, "Bearer \u00e9".encode()])
+@pytest.mark.parametrize(
+    "header", ["", "Bearer", "Bearer wrong-key-0123456789", f"Basic {ANA}", ANA, "Bearer \u00e9".encode()]
+)
 def test_a_wrong_key_gets_nothing(header):
     c = TestClient(server.create_app([ANA, BEN]), headers={"Authorization": header})
     for path in ("read", "user", "action", "verify", "nothing-here"):
@@ -51,7 +54,11 @@ def test_read_cleans_and_never_shows_what_it_took_out():
     r = read(client())
     assert r.json() == {"text": "Hi Sam,\nLunch on Friday?\nBye, Ana", "verdict": "cleaned", "removed": 1}
     r = read(client(), {"items": [{"body": MAIL}, {"body": "Nothing odd in this one."}]})
-    assert r.json()["removed"] == 1 and "eve@" not in r.text and r.json()["text"]["items"][1]["body"] == "Nothing odd in this one."
+    assert (
+        r.json()["removed"] == 1
+        and "eve@" not in r.text
+        and r.json()["text"]["items"][1]["body"] == "Nothing odd in this one."
+    )
     assert read(client(), "Lunch on Friday?").json() == {"text": "Lunch on Friday?", "verdict": "clean", "removed": 0}
 
 
@@ -107,10 +114,16 @@ def test_log_holds_no_key_text_argument_or_session(tmp_path):
 
 def test_verify_says_why_and_leaves_the_source_out():
     sources = ["The lamp is not waterproof. It costs 10 euros."]
-    out = client().post("/v1/verify", json={"answer": "It costs 12 euros. The lamp is waterproof.", "sources": sources}).json()
+    out = (
+        client()
+        .post("/v1/verify", json={"answer": "It costs 12 euros. The lamp is waterproof.", "sources": sources})
+        .json()
+    )
     assert out["verdict"] == "not_backed"
     assert [(c["status"], c["why"]) for c in out["claims"]] == [
-        ("missing", "not in the source: number 12"), ("missing", "the source seems to say the opposite")]
+        ("missing", "not in the source: number 12"),
+        ("missing", "the source seems to say the opposite"),
+    ]
     assert all(c.keys() == {"claim", "status", "why"} for c in out["claims"])
 
 
@@ -120,7 +133,12 @@ def test_size_limits(monkeypatch):
     assert read(c, "a " * 300_001).status_code == 413
     assert read(c, ["a " * 200_000, "b " * 200_000]).status_code == 413
     assert action(c)["action"] == "ask"  # the caller may have used that text anyway
-    assert c.post("/v1/action", json={"session": c.session, "tool": "t", "risk": "send", "args": {"x": "a" * 100_001}}).status_code == 413
+    assert (
+        c.post(
+            "/v1/action", json={"session": c.session, "tool": "t", "risk": "send", "args": {"x": "a" * 100_001}}
+        ).status_code
+        == 413
+    )
     assert c.post("/v1/verify", json={"answer": "a" * 20_001, "sources": []}).status_code == 413
     monkeypatch.setattr(server, "MAX_BODY", 1000)
     assert read(c, "a" * 1000).status_code == 413
@@ -130,13 +148,20 @@ def test_size_limits(monkeypatch):
 
 def test_bad_input_is_refused_without_repeating_it():
     c = client()
-    for body in ({"text": [ATTACK], "source": [ATTACK]}, {"session": "s", "source": "x", "text": 5}, {"session": "s" * 201, "source": "x", "text": ATTACK}):
+    for body in (
+        {"text": [ATTACK], "source": [ATTACK]},
+        {"session": "s", "source": "x", "text": 5},
+        {"session": "s" * 201, "source": "x", "text": ATTACK},
+    ):
         r = c.post("/v1/read", json=body)
         assert r.status_code == 422 and "Ignore" not in r.text and r.json()["detail"][0]["loc"]
     assert read(c, source="http://[broken").json()["removed"] == 1
     assert action(c)["action"] == "ask"
     c = client()
-    assert c.post("/v1/read", json={"session": c.session, "text": None}).status_code == 422 and action(c)["action"] == "ask"
+    assert (
+        c.post("/v1/read", json={"session": c.session, "text": None}).status_code == 422
+        and action(c)["action"] == "ask"
+    )
     assert c.post("/v1/session", json={"secrets": {"pin": "1234"}}).status_code == 422
 
 
@@ -146,6 +171,7 @@ def test_an_error_never_passes_the_text_on(monkeypatch, caplog):
 
     def broken(self, value, source):
         raise RuntimeError(value)
+
     monkeypatch.setattr(Guard, "inspect", broken)
     r = read(c)
     assert r.status_code == 500 and r.json() == {"detail": "Something went wrong here. Nothing was checked."}
@@ -167,7 +193,9 @@ def test_a_dropped_session_asks(monkeypatch):
         assert action(c)["reasons"] == [server.UNKNOWN]
 
 
-@pytest.mark.parametrize("keys, mode, says", [("", "", "set GHOST_TEXT_KEYS"), ("short", "", "shorter than 16"), (ANA, "off", "mode is")])
+@pytest.mark.parametrize(
+    "keys, mode, says", [("", "", "set GHOST_TEXT_KEYS"), ("short", "", "shorter than 16"), (ANA, "off", "mode is")]
+)
 def test_refuses_to_start(monkeypatch, keys, mode, says):
     monkeypatch.setenv("GHOST_TEXT_KEYS", keys)
     monkeypatch.setenv("GHOST_TEXT_MODE", mode)
@@ -180,8 +208,19 @@ def test_main_serves_for_real(tmp_path):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    env = {**os.environ, "GHOST_TEXT_KEYS": f"{ANA}, {BEN}", "GHOST_TEXT_MODE": "enforce", "GHOST_TEXT_LOG": str(tmp_path / "log.jsonl")}
-    process = subprocess.Popen([sys.executable, "-m", "ghost_text.server", "127.0.0.1", str(port)], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    env = {
+        **os.environ,
+        "GHOST_TEXT_KEYS": f"{ANA}, {BEN}",
+        "GHOST_TEXT_MODE": "enforce",
+        "GHOST_TEXT_LOG": str(tmp_path / "log.jsonl"),
+    }
+    process = subprocess.Popen(
+        [sys.executable, "-m", "ghost_text.server", "127.0.0.1", str(port)],
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
     try:
         url = f"http://127.0.0.1:{port}"
         for _ in range(150):
@@ -191,7 +230,9 @@ def test_main_serves_for_real(tmp_path):
             except urllib.error.URLError:
                 time.sleep(0.2)
         body = json.dumps({"session": "s", "text": MAIL, "source": "inbox"}).encode()
-        request = urllib.request.Request(f"{url}/v1/read", body, {"Authorization": f"Bearer {BEN}", "Content-Type": "application/json"})
+        request = urllib.request.Request(
+            f"{url}/v1/read", body, {"Authorization": f"Bearer {BEN}", "Content-Type": "application/json"}
+        )
         assert json.load(urllib.request.urlopen(request, timeout=30))["verdict"] == "cleaned"
     finally:
         process.terminate()
@@ -201,6 +242,10 @@ def test_main_serves_for_real(tmp_path):
 
 def test_half_a_character_and_a_misspelled_field():
     c = client()
-    r = c.post("/v1/read", content=b'{"session": "%s", "text": "\\ud800 half a letter"}' % c.session.encode(), headers={"Content-Type": "application/json"})
+    r = c.post(
+        "/v1/read",
+        content=b'{"session": "%s", "text": "\\ud800 half a letter"}' % c.session.encode(),
+        headers={"Content-Type": "application/json"},
+    )
     assert r.status_code == 200 and r.json()["verdict"] == "clean"
     assert c.post("/v1/read", json={"sesion": c.session, "text": MAIL}).status_code == 422

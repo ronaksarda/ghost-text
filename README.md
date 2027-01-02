@@ -108,7 +108,7 @@ except Blocked as why:
     tell_the_agent(why)                              # safe to show the model
 ```
 
-It can also clean what your agent reads, and ask you before it pays or sends something. [Guide for builders](https://github.com/ronaksarda/ghost-text/blob/main/docs/agents.md) · [Everything it does, in detail](https://github.com/ronaksarda/ghost-text/blob/main/docs/claude-code.md)
+It can also clean what your agent reads, and ask you before it pays or sends something. [Guide for builders](https://github.com/ronaksarda/ghost-text/blob/main/docs/agents.md) · [Everything it does, in detail](https://github.com/ronaksarda/ghost-text/blob/main/docs/claude-code.md) · [How the code works](https://github.com/ronaksarda/ghost-text/blob/main/docs/how-it-works.md)
 
 ## Tell us what went wrong
 
@@ -116,6 +116,4 @@ Did it miss something, or stop you for no reason? [Tell us](https://github.com/r
 
 ## Credits
 
-Built with an AI coding agent (Claude Code) writing much of the code under direction. The word models are trained on BrowseSafe-Bench (MIT, Perplexity AI), InjecAgent (MIT), Nemotron-RL-Agentic-Indirect-Prompt-Injection (CC-BY-4.0, NVIDIA), agentic-prompt-injection-5k (CC-BY-4.0, 3nesdeniz), tool-response-injections (Apache-2.0, rgeada), and on harmless mails from LLMail-Inject and BIPIA (MIT, Microsoft) and the public Enron set. The optional model is [Wolf Defender Edge](https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-edge) (Apache-2.0, Patronus Studio). Also Playwright, FastAPI and ONNX Runtime. [MIT licensed](https://github.com/ronaksarda/ghost-text/blob/main/LICENSE).
-
-<!-- mcp-name: io.github.ronaksarda/ghost-text -->
+The word models are trained on BrowseSafe-Bench (MIT, Perplexity AI), InjecAgent (MIT), Nemotron-RL-Agentic-Indirect-Prompt-Injection (CC-BY-4.0, NVIDIA), agentic-prompt-injection-5k (CC-BY-4.0, 3nesdeniz), tool-response-injections (Apache-2.0, rgeada), and on harmless mails from LLMail-Inject and BIPIA (MIT, Microsoft) and the public Enron set. The optional model is [Wolf Defender Edge](https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-edge) (Apache-2.0, Patronus Studio). Also Playwright, FastAPI and ONNX Runtime. [MIT licensed](https://github.com/ronaksarda/ghost-text/blob/main/LICENSE).

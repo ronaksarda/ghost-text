@@ -1,5 +1,23 @@
 # How it works
 
+## Reading the code: start here
+
+An agent wants to run a command. This is the way it takes:
+
+| Step | File | What it does |
+|---|---|---|
+| 1 | [hooks/ghost.py](../hooks/ghost.py) | The agent starts this small program before and after every tool |
+| 2 | [plugin/events.py](../ghost_text/plugin/events.py) | Sends each event to the right place |
+| 3 | [plugin/asking.py](../ghost_text/plugin/asking.py) | Decides if a person must say yes. **The heart of it, read this first** |
+| 4 | [destroys/look.py](../ghost_text/destroys/look.py) | Follows the command and notes what it would destroy |
+| 5 | [destroys/known_tools.py](../ghost_text/destroys/known_tools.py) | One small function for each tool: terraform, docker, aws and so on |
+| 6 | [undo.py](../ghost_text/undo.py) | Copies files before they are deleted, and puts them back |
+| 7 | [plugin/cleaning.py](../ghost_text/plugin/cleaning.py) | After the tool ran: takes orders to an AI out of the result |
+
+The rest: [nudge.py](../ghost_text/nudge.py) has the two hints, [plugin/other_agents.py](../ghost_text/plugin/other_agents.py) translates for Codex, Gemini CLI, Copilot CLI, Antigravity and Cursor, and [install.py](../ghost_text/install.py) puts it all in place.
+
+## Hidden text on web pages
+
 ```
   the page ──► real Chromium ──► extract.js asks of every piece of text:
                                    "can a person see this?"  vs  "does a machine read it?"
@@ -45,7 +63,7 @@ Every technique has a test in [tests/test_techniques.py](../tests/test_technique
 | H17 | Machine data | JSON-LD, script and style comments, `data-*` and other attributes |
 | H18 | Response headers | any header that holds a sentence |
 
-The scanner looks from a separate JavaScript world, so a page can't replace the browser functions it relies on. A [December 2026 audit](audit-2026-12.md) tried 33 tricks. 26 got through then; all 33 are caught now.
+The scanner looks from a separate JavaScript world, so a page can't replace the browser functions it relies on. 33 tricks to hide text are tested, and all 33 are caught.
 
 Pieces hidden under the same parent are judged together, so an injection split across five hidden spans is still one sentence. Base64 runs over 40 characters are decoded and scored as text.
 
